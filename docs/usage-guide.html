@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>git-sentry | Usage Guide & CI/CD Integration</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --white: #ffffff;
+    --gray-10: #f4f4f4;
+    --gray-20: #e0e0e0;
+    --gray-30: #c6c6c6;
+    --gray-50: #8d8d8d;
+    --gray-70: #525252;
+    --gray-80: #393939;
+    --gray-90: #262626;
+    --gray-100: #161616;
+    --blue-60: #0f62fe;
+    --blue-70: #0043ce;
+    --red-60: #da1e28;
+    --green-50: #24a148;
+    --yellow-30: #f1c21b;
+    --purple-60: #8a3ffc;
+    --cyan-40: #33b1ff;
+    --teal-50: #009d9a;
+    --spacing-03: 8px;
+    --spacing-05: 16px;
+    --spacing-06: 24px;
+    --spacing-07: 32px;
+    --spacing-09: 48px;
+    --spacing-10: 64px;
+  }
+  body {
+    background: var(--white);
+    color: var(--gray-100);
+    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Top bar */
+  .topbar {
+    background: var(--gray-100);
+    color: var(--white);
+    padding: 12px 32px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .topbar span { color: var(--blue-60); font-weight: 400; }
+
+  /* Layout */
+  .page { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 256px;
+    background: var(--gray-10);
+    border-right: 1px solid var(--gray-20);
+    padding: var(--spacing-06) 0;
+    position: sticky;
+    top: 40px;
+    height: calc(100vh - 40px);
+    overflow-y: auto;
+  }
+  .sidebar-section { padding: 0 var(--spacing-05); margin-bottom: var(--spacing-06); }
+  .sidebar-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--gray-50);
+    padding: 0 var(--spacing-05);
+    margin-bottom: var(--spacing-03);
+  }
+  .sidebar a {
+    display: block;
+    padding: 8px 16px;
+    color: var(--gray-80);
+    text-decoration: none;
+    font-size: 14px;
+    border-left: 3px solid transparent;
+    transition: all 0.15s;
+  }
+  .sidebar a:hover { background: var(--gray-20); color: var(--gray-100); }
+  .sidebar a.active { border-left-color: var(--blue-60); color: var(--blue-60); background: var(--white); font-weight: 600; }
+
+  .content { flex: 1; padding: var(--spacing-09) var(--spacing-10); max-width: 880px; }
+
+  /* Typography */
+  h1 { font-size: 2.5rem; font-weight: 300; color: var(--gray-100); margin-bottom: 8px; letter-spacing: -0.02em; }
+  h1 strong { font-weight: 600; }
+  .subtitle { font-size: 1.1rem; color: var(--gray-70); margin-bottom: var(--spacing-09); line-height: 1.5; }
+  h2 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--gray-100);
+    margin: var(--spacing-09) 0 var(--spacing-05);
+    padding-top: var(--spacing-07);
+    border-top: 1px solid var(--gray-20);
+  }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 1rem; font-weight: 600; color: var(--gray-90); margin: var(--spacing-06) 0 var(--spacing-03); }
+  p { color: var(--gray-70); margin-bottom: var(--spacing-05); line-height: 1.7; }
+
+  /* Code */
+  code {
+    font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Fira Code', monospace;
+    background: var(--gray-10);
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 13px;
+    color: var(--gray-90);
+  }
+  pre {
+    background: var(--gray-100);
+    color: #f4f4f4;
+    border-radius: 0;
+    padding: 20px 24px;
+    margin: 12px 0 20px;
+    overflow-x: auto;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    line-height: 1.7;
+    border-left: 3px solid var(--blue-60);
+  }
+  pre .comment { color: #6f6f6f; }
+  pre .cmd { color: #78a9ff; }
+  pre .flag { color: #be95ff; }
+  pre .str { color: #42be65; }
+  pre .output { color: #c6c6c6; }
+  pre .highlight { color: #f1c21b; }
+  pre .error { color: #ff8389; }
+  pre .success { color: #42be65; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; margin: 16px 0 24px; }
+  thead { background: var(--gray-10); }
+  th {
+    padding: 12px 16px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--gray-70);
+    border-bottom: 2px solid var(--gray-100);
+  }
+  td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--gray-20);
+    color: var(--gray-80);
+    font-size: 14px;
+  }
+  tr:hover td { background: var(--gray-10); }
+
+  /* Tags */
+  .tag {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 24px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .tag-blue { background: #d0e2ff; color: var(--blue-70); }
+  .tag-red { background: #ffd7d9; color: var(--red-60); }
+  .tag-green { background: #defbe6; color: #0e6027; }
+  .tag-yellow { background: #fcf4d6; color: #684e00; }
+  .tag-purple { background: #e8daff; color: #6929c4; }
+  .tag-teal { background: #d9fbfb; color: #005d5d; }
+
+  /* Cards */
+  .card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0 24px; }
+  .card {
+    background: var(--white);
+    border: 1px solid var(--gray-20);
+    padding: 20px;
+    transition: box-shadow 0.15s;
+  }
+  .card:hover { box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+  .card-title { font-size: 14px; font-weight: 600; color: var(--gray-100); margin-bottom: 6px; }
+  .card-desc { font-size: 13px; color: var(--gray-70); line-height: 1.5; }
+  .card-tag { margin-top: 12px; }
+
+  /* Steps */
+  .step {
+    display: flex;
+    gap: 20px;
+    margin: 20px 0;
+    padding: 20px;
+    background: var(--gray-10);
+    border-left: 3px solid var(--blue-60);
+  }
+  .step-num {
+    width: 32px;
+    height: 32px;
+    background: var(--blue-60);
+    color: white;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .step-content { flex: 1; }
+  .step-title { font-weight: 600; color: var(--gray-100); margin-bottom: 4px; }
+  .step-desc { font-size: 13px; color: var(--gray-70); }
+
+  /* Callout */
+  .callout {
+    padding: 16px 20px;
+    margin: 16px 0;
+    border-left: 3px solid;
+    background: var(--gray-10);
+  }
+  .callout-info { border-left-color: var(--blue-60); }
+  .callout-warn { border-left-color: var(--yellow-30); background: #fcf4d6; }
+  .callout-danger { border-left-color: var(--red-60); background: #fff1f1; }
+  .callout-success { border-left-color: var(--green-50); background: #defbe6; }
+  .callout-title { font-weight: 600; font-size: 13px; margin-bottom: 4px; color: var(--gray-100); }
+  .callout-text { font-size: 13px; color: var(--gray-70); }
+
+  /* Pipeline diagram */
+  .pipeline {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin: 24px 0;
+    overflow-x: auto;
+    padding: 16px 0;
+  }
+  .pipeline-node {
+    padding: 14px 20px;
+    border: 2px solid var(--gray-20);
+    background: var(--white);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+    min-width: 120px;
+    position: relative;
+  }
+  .pipeline-node.active { border-color: var(--blue-60); background: #edf5ff; color: var(--blue-60); }
+  .pipeline-node.pass { border-color: var(--green-50); background: #defbe6; color: #0e6027; }
+  .pipeline-node.fail { border-color: var(--red-60); background: #fff1f1; color: var(--red-60); }
+  .pipeline-arrow {
+    width: 32px;
+    height: 2px;
+    background: var(--gray-30);
+    position: relative;
+    flex-shrink: 0;
+  }
+  .pipeline-arrow::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: -4px;
+    border: 5px solid transparent;
+    border-left-color: var(--gray-30);
+  }
+  .pipeline-sub { font-size: 11px; color: var(--gray-50); font-weight: 400; margin-top: 4px; }
+
+  /* Severity */
+  .severity-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--gray-20); }
+  .severity-icon {
+    width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 13px; color: white;
+  }
+  .sev-crit { background: var(--red-60); }
+  .sev-warn { background: var(--yellow-30); color: var(--gray-100); }
+  .sev-info { background: var(--blue-60); }
+
+  /* Footer */
+  .footer {
+    margin-top: var(--spacing-10);
+    padding: var(--spacing-07) 0;
+    border-top: 1px solid var(--gray-20);
+    color: var(--gray-50);
+    font-size: 13px;
+  }
+
+  /* CI/CD diagram */
+  .cicd-diagram {
+    background: var(--gray-10);
+    border: 1px solid var(--gray-20);
+    padding: 32px;
+    margin: 20px 0;
+  }
+  .cicd-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 12px 0;
+  }
+  .cicd-label {
+    width: 140px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--gray-50);
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .cicd-boxes { display: flex; gap: 8px; flex-wrap: wrap; }
+  .cicd-box {
+    padding: 10px 16px;
+    border: 1px solid var(--gray-20);
+    background: var(--white);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--gray-80);
+  }
+  .cicd-box.highlight { border-color: var(--blue-60); color: var(--blue-60); font-weight: 600; }
+  .cicd-connector {
+    width: 140px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .cicd-down {
+    text-align: center;
+    padding: 8px 0;
+    color: var(--gray-30);
+    font-size: 18px;
+    margin-left: 140px;
+  }
+
+  @media (max-width: 900px) {
+    .page { flex-direction: column; }
+    .sidebar { width: 100%; height: auto; position: static; }
+    .content { padding: 24px; }
+    .card-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div class="topbar">
+  git-sentry <span>/ Usage Guide & CI/CD</span>
+</div>
+
+<div class="page">
+
+<!-- Sidebar -->
+<nav class="sidebar">
+  <div class="sidebar-section">
+    <div class="sidebar-label">Getting Started</div>
+    <a href="#install" class="active">Installation</a>
+    <a href="#setup">Repository Setup</a>
+    <a href="#commands">CLI Commands</a>
+  </div>
+  <div class="sidebar-section">
+    <div class="sidebar-label">Daily Usage</div>
+    <a href="#add">git sentry add</a>
+    <a href="#push">git sentry push</a>
+    <a href="#output">Reading Output</a>
+    <a href="#dashboard">Web Dashboard</a>
+  </div>
+  <div class="sidebar-section">
+    <div class="sidebar-label">CI/CD Integration</div>
+    <a href="#cicd-overview">How It Works</a>
+    <a href="#cicd-pipeline">Pipeline Architecture</a>
+    <a href="#cicd-jobs">The 3 CI Jobs</a>
+    <a href="#cicd-setup">Setup Guide</a>
+    <a href="#cicd-flow">End-to-End Flow</a>
+    <a href="#smart-ci">Smart Token Optimization</a>
+  </div>
+  <div class="sidebar-section">
+    <div class="sidebar-label">Reference</div>
+    <a href="#agents">The 4 Agents</a>
+    <a href="#scoring">Scoring System</a>
+    <a href="#config">Configuration</a>
+  </div>
+</nav>
+
+<!-- Main content -->
+<div class="content">
+
+<h1><strong>git-sentry</strong> Usage Guide</h1>
+<p class="subtitle">Complete guide to using git-sentry for local AI code review and CI/CD integration. White-glove walkthrough from installation to production pipeline.</p>
+
+<!-- ==================== GETTING STARTED ==================== -->
+
+<h2 id="install">Installation</h2>
+
+<div class="step">
+  <div class="step-num">1</div>
+  <div class="step-content">
+    <div class="step-title">Clone the repository</div>
+    <div class="step-desc">Get the git-sentry source code on your machine.</div>
+  </div>
+</div>
+<pre><span class="cmd">git clone</span> https://github.com/aptsalt/git-sentry.git
+<span class="cmd">cd</span> git-sentry</pre>
+
+<div class="step">
+  <div class="step-num">2</div>
+  <div class="step-content">
+    <div class="step-title">Install dependencies and build</div>
+    <div class="step-desc">Build the CLI from source and link it globally.</div>
+  </div>
+</div>
+<pre><span class="cmd">npm install</span>
+<span class="cmd">cd</span> cli
+<span class="cmd">npm run</span> build
+<span class="cmd">npm link</span>          <span class="comment"># makes 'git-sentry' available everywhere</span></pre>
+
+<div class="step">
+  <div class="step-num">3</div>
+  <div class="step-content">
+    <div class="step-title">Verify Ollama is running</div>
+    <div class="step-desc">git-sentry uses Ollama for local AI inference. Ensure it's running with a code model.</div>
+  </div>
+</div>
+<pre><span class="cmd">ollama list</span>                   <span class="comment"># check available models</span>
+<span class="cmd">ollama pull</span> qwen2.5-coder:14b  <span class="comment"># if not already downloaded</span>
+<span class="cmd">git-sentry status</span>             <span class="comment"># verify connection</span>
+
+<span class="output">git-sentry status
+
+  Ollama:  online (http://localhost:11434)
+  Model:   qwen2.5-coder:14b (available)
+
+  Review History:
+    Total reviews:  0
+    Issues found:   0</span></pre>
+
+<h2 id="setup">Repository Setup</h2>
+
+<p>Navigate to any git repository and install the hooks:</p>
+
+<pre><span class="cmd">cd</span> /path/to/your/project
+<span class="cmd">git-sentry install</span>
+
+<span class="success">+ Installed pre-push hook
++ Installed prepare-commit-msg hook
+
+git-sentry hooks installed successfully!
+  Pre-push: AI review before every push
+  Prepare-commit-msg: Quick review before commit</span></pre>
+
+<div class="callout callout-info">
+  <div class="callout-title">Non-destructive installation</div>
+  <div class="callout-text">Existing hooks are backed up to <code>.bak</code> files. Run <code>git-sentry uninstall</code> to restore originals.</div>
+</div>
+
+<h2 id="commands">CLI Commands Reference</h2>
+
+<table>
+  <thead>
+    <tr><th>Command</th><th>What it does</th><th>Agents used</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>git-sentry add &lt;files&gt;</code></td><td>Stage files + run quick AI review</td><td>Code Reviewer, Security Scanner</td></tr>
+    <tr><td><code>git-sentry push</code></td><td>Full 4-agent review, push if passed</td><td>All 4 agents</td></tr>
+    <tr><td><code>git-sentry push --force</code></td><td>Skip AI review, push directly</td><td>None</td></tr>
+    <tr><td><code>git-sentry status</code></td><td>Show Ollama status, config, stats</td><td>None</td></tr>
+    <tr><td><code>git-sentry install</code></td><td>Install git hooks in current repo</td><td>None</td></tr>
+    <tr><td><code>git-sentry uninstall</code></td><td>Remove hooks, restore backups</td><td>None</td></tr>
+    <tr><td><code>git-sentry dashboard</code></td><td>Open web dashboard in browser</td><td>None</td></tr>
+  </tbody>
+</table>
+
+<!-- ==================== DAILY USAGE ==================== -->
+
+<h2 id="add">git sentry add</h2>
+
+<p>Stages files and runs a <strong>quick review</strong> using 2 agents: Code Reviewer and Security Scanner. Use this for fast feedback before committing.</p>
+
+<pre><span class="cmd">git-sentry add</span> src/auth.ts src/api/users.ts
+
+<span class="output">Reviewing 2 staged files with qwen2.5-coder:14b...
+
++- git-sentry add ------------------------------------------+
+|  Branch: feature/auth                                      |
++- Agents -----------------------------------------------+
+|  [*] Code Reviewer        ||||||||||||||||||||||||  90%    |
+|      scanning: src/auth.ts                                 |
+|  [*] Security Scanner     ||||||||||||||           50%     |
++- Findings ---------------------------------------------+</span>
+<span class="error">|  [X] src/auth.ts:23 -- SQL injection via concatenation     |</span>
+<span class="highlight">|  [!] src/api/users.ts:12 -- Missing null check             |</span>
+<span class="output">+--------------------------------------------------------+
+
++- Review Complete ----------------------------------------+
+|  R Code Reviewer         7.0/10   2.1s                    |
+|  S Security Scanner      8.0/10   1.8s                    |
++--------------------------------------------------------+
+|  Overall: 7.5/10  Status:</span> <span class="success">PASS</span>
+<span class="output">+--------------------------------------------------------+</span></pre>
+
+<div class="callout callout-success">
+  <div class="callout-title">Files are staged regardless</div>
+  <div class="callout-text">The <code>add</code> command always stages files. The review is informational -- it shows issues but doesn't block staging. Use <code>push</code> for enforcement.</div>
+</div>
+
+<h2 id="push">git sentry push</h2>
+
+<p>Runs the <strong>full 4-agent review</strong> on all unpushed commits. If the review passes (score >= 6 and zero critical findings), the push proceeds automatically. If it fails, the push is blocked.</p>
+
+<pre><span class="cmd">git-sentry push</span>
+
+<span class="output">Pre-push review: 3 files with qwen2.5-coder:14b...
+
++- git-sentry push -----------------------------------------+
+|  Branch: feature/auth                                      |
++- Agents -----------------------------------------------+
+|  [+] Code Reviewer        |||||||||||||||||||||||| 100%    |
+|  [+] Security Scanner     |||||||||||||||||||||||| 100%    |
+|  [+] Test Gap Analyzer    |||||||||||||||||||||||| 100%    |
+|  [+] Deploy Gatekeeper    |||||||||||||||||||||||| 100%    |
++- Findings ---------------------------------------------+</span>
+<span class="error">|  [X] src/auth.ts:23 -- SQL injection vulnerability         |
+|  [X] src/auth.ts:45 -- Plaintext password storage          |</span>
+<span class="highlight">|  [!] src/api/users.ts -- No corresponding test file        |</span>
+<span class="output">+-- Review Complete ----------------------------------------+
+|  R Code Reviewer         5.0/10   2.8s                    |
+|  S Security Scanner      3.0/10   2.1s                    |
+|  T Test Gap Analyzer     6.0/10   1.9s                    |
+|  G Deploy Gatekeeper     0/10     0.0s                    |
++--------------------------------------------------------+
+|  Overall: 4.7/10  Status:</span> <span class="error">BLOCK</span>
+<span class="output">+--------------------------------------------------------+</span>
+
+<span class="error">Push blocked by git-sentry. Fix critical issues before pushing.</span>
+<span class="output">Use --force to bypass: git-sentry push --force</span></pre>
+
+<h2 id="output">Reading the Output</h2>
+
+<h3>Severity Levels</h3>
+
+<div class="severity-row">
+  <div class="severity-icon sev-crit">X</div>
+  <div>
+    <strong>CRITICAL</strong> -- Blocks push immediately. Security vulnerabilities, data exposure, injection attacks.
+    <br><span style="color: var(--gray-50); font-size: 13px;">Deducts 2.0 points per finding. Even one critical = push blocked.</span>
+  </div>
+</div>
+<div class="severity-row">
+  <div class="severity-icon sev-warn">!</div>
+  <div>
+    <strong>WARNING</strong> -- Counts against score. Missing tests, weak patterns, potential bugs.
+    <br><span style="color: var(--gray-50); font-size: 13px;">Deducts 1.0 point per finding.</span>
+  </div>
+</div>
+<div class="severity-row">
+  <div class="severity-icon sev-info">i</div>
+  <div>
+    <strong>INFO</strong> -- Suggestions only. Naming improvements, minor optimizations, style.
+    <br><span style="color: var(--gray-50); font-size: 13px;">Deducts 0.3 points per finding.</span>
+  </div>
+</div>
+
+<h3>Pass / Block Decision</h3>
+
+<table>
+  <thead><tr><th>Condition</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td>Score >= 6/10 AND zero critical findings</td><td><span class="tag tag-green">PASS</span> -- push proceeds</td></tr>
+    <tr><td>Score < 6/10 OR any critical finding</td><td><span class="tag tag-red">BLOCK</span> -- push rejected</td></tr>
+    <tr><td><code>--force</code> flag used</td><td><span class="tag tag-yellow">BYPASS</span> -- skips review entirely</td></tr>
+  </tbody>
+</table>
+
+<h2 id="dashboard">Web Dashboard</h2>
+
+<p>The dashboard shows real-time agent progress when a review is running, plus historical data from all past reviews.</p>
+
+<pre><span class="comment"># Start the dashboard</span>
+<span class="cmd">cd</span> git-sentry/dashboard
+<span class="cmd">npm run</span> dev
+<span class="comment"># Open http://localhost:3300</span>
+
+<span class="comment"># Or use the CLI shortcut</span>
+<span class="cmd">git-sentry dashboard</span></pre>
+
+<div class="card-grid">
+  <div class="card">
+    <div class="card-title">Overview Page</div>
+    <div class="card-desc">Stats (total reviews, issues found, pushes blocked), weekly activity chart, recent reviews with scores.</div>
+    <div class="card-tag"><span class="tag tag-blue">localhost:3300</span></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Live Review Page</div>
+    <div class="card-desc">Real-time agent progress bars, findings stream, score updates via WebSocket (port 3301).</div>
+    <div class="card-tag"><span class="tag tag-blue">localhost:3300/live</span></div>
+  </div>
+  <div class="card">
+    <div class="card-title">History Page</div>
+    <div class="card-desc">All past reviews. Filter by add/push. Each shows branch, files, agent scores, pass/block status.</div>
+    <div class="card-tag"><span class="tag tag-blue">localhost:3300/reviews</span></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Settings Page</div>
+    <div class="card-desc">Model config, score threshold, port settings, agent toggles, CLI command reference.</div>
+    <div class="card-tag"><span class="tag tag-blue">localhost:3300/settings</span></div>
+  </div>
+</div>
+
+<!-- ==================== CI/CD INTEGRATION ==================== -->
+
+<h2 id="cicd-overview">CI/CD: How It Works</h2>
+
+<p>git-sentry has <strong>two layers</strong>. The local layer (Ollama) catches issues before code leaves your machine. The cloud layer (GitHub Actions + Claude API) provides deep analysis on every pull request.</p>
+
+<div class="cicd-diagram">
+  <div class="cicd-row">
+    <div class="cicd-label">Developer</div>
+    <div class="cicd-boxes">
+      <div class="cicd-box">Write code</div>
+      <div class="cicd-box highlight">git-sentry add</div>
+      <div class="cicd-box">git commit</div>
+      <div class="cicd-box highlight">git-sentry push</div>
+    </div>
+  </div>
+  <div class="cicd-down">|</div>
+  <div class="cicd-row">
+    <div class="cicd-label">Local (Ollama)</div>
+    <div class="cicd-boxes">
+      <div class="cicd-box">Code Reviewer</div>
+      <div class="cicd-box">Security Scanner</div>
+      <div class="cicd-box">Test Gap Analyzer</div>
+      <div class="cicd-box">Deploy Gatekeeper</div>
+    </div>
+  </div>
+  <div class="cicd-down">| PASS? git push</div>
+  <div class="cicd-row">
+    <div class="cicd-label">GitHub</div>
+    <div class="cicd-boxes">
+      <div class="cicd-box">PR Opened</div>
+      <div class="cicd-box highlight">GitHub Actions Triggered</div>
+    </div>
+  </div>
+  <div class="cicd-down">|</div>
+  <div class="cicd-row">
+    <div class="cicd-label">Cloud (CI/CD)</div>
+    <div class="cicd-boxes">
+      <div class="cicd-box highlight">AI Review (Claude)</div>
+      <div class="cicd-box highlight">Security Scan</div>
+      <div class="cicd-box highlight">Test Coverage</div>
+    </div>
+  </div>
+  <div class="cicd-down">|</div>
+  <div class="cicd-row">
+    <div class="cicd-label">Output</div>
+    <div class="cicd-boxes">
+      <div class="cicd-box">PR Comment with Review</div>
+      <div class="cicd-box">Status Checks</div>
+      <div class="cicd-box">Merge Decision</div>
+    </div>
+  </div>
+</div>
+
+<h2 id="cicd-pipeline">Pipeline Architecture</h2>
+
+<p>The GitHub Actions workflow (<code>.github/workflows/ci-agent.yml</code>) runs <strong>3 parallel jobs</strong> on every pull request:</p>
+
+<div class="pipeline">
+  <div class="pipeline-node active">
+    PR Opened
+    <div class="pipeline-sub">trigger</div>
+  </div>
+  <div class="pipeline-arrow"></div>
+  <div class="pipeline-node" style="border-color: var(--purple-60); color: var(--purple-60);">
+    AI Review
+    <div class="pipeline-sub">Claude API</div>
+  </div>
+  <div class="pipeline-arrow"></div>
+  <div class="pipeline-node" style="border-color: var(--red-60); color: var(--red-60);">
+    Security Scan
+    <div class="pipeline-sub">Secrets + Deps</div>
+  </div>
+  <div class="pipeline-arrow"></div>
+  <div class="pipeline-node" style="border-color: var(--teal-50); color: var(--teal-50);">
+    Test Coverage
+    <div class="pipeline-sub">Vitest / Jest</div>
+  </div>
+  <div class="pipeline-arrow"></div>
+  <div class="pipeline-node pass">
+    Merge Ready
+    <div class="pipeline-sub">all checks pass</div>
+  </div>
+</div>
+
+<h2 id="cicd-jobs">The 3 CI Jobs</h2>
+
+<h3>Job 1: AI Code Review (Claude API)</h3>
+
+<p>Sends the full PR diff to Claude Sonnet for deep analysis. The response is posted as a PR comment with findings, suggestions, and an overall score.</p>
+
+<pre><span class="comment"># What happens inside the job:</span>
+<span class="cmd">git diff</span> origin/main...HEAD > pr-diff.txt     <span class="comment"># capture full diff</span>
+<span class="comment"># Send to Claude API with system prompt:</span>
+<span class="comment">#   "You are a senior code reviewer for a CI/CD pipeline..."</span>
+<span class="comment"># Claude responds with:</span>
+<span class="comment">#   1. Summary of changes</span>
+<span class="comment">#   2. Critical issues (security, bugs, performance)</span>
+<span class="comment">#   3. Suggestions for improvement</span>
+<span class="comment">#   4. Overall score out of 10</span>
+<span class="comment"># Response posted as PR comment via GitHub API</span></pre>
+
+<div class="callout callout-info">
+  <div class="callout-title">Why Claude in CI when we already have local review?</div>
+  <div class="callout-text">Claude Sonnet is a larger, more capable model than the local Qwen2.5-Coder. It has access to the full PR diff (not just one file at a time) and can reason about cross-file dependencies, architectural patterns, and subtle logic errors that smaller models miss.</div>
+</div>
+
+<h3>Job 2: Security Scan</h3>
+
+<p>Runs independently of the AI review. Two checks:</p>
+
+<table>
+  <thead><tr><th>Check</th><th>What it scans</th><th>Fails on</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Secret Detection</strong></td><td>Regex patterns for API keys, tokens, private keys in PR diff</td><td>Any match = pipeline fails</td></tr>
+    <tr><td><strong>Dependency Audit</strong></td><td><code>npm audit --production --audit-level=high</code></td><td>High/critical vulns in dependencies</td></tr>
+  </tbody>
+</table>
+
+<pre><span class="comment"># Patterns scanned:</span>
+<span class="str">sk-[A-Za-z0-9]{32,}</span>              <span class="comment"># OpenAI API keys</span>
+<span class="str">AKIA[0-9A-Z]{16}</span>                  <span class="comment"># AWS access keys</span>
+<span class="str">ghp_[A-Za-z0-9]{36}</span>              <span class="comment"># GitHub personal tokens</span>
+<span class="str">-----BEGIN.*PRIVATE KEY-----</span>      <span class="comment"># Private keys</span></pre>
+
+<h3>Job 3: Test Coverage Gate</h3>
+
+<p>Auto-detects your test framework and runs the suite:</p>
+
+<pre><span class="comment"># Auto-detection logic:</span>
+<span class="highlight">if</span> vitest.config.ts exists  <span class="cmd">-></span>  npx vitest run --coverage
+<span class="highlight">if</span> jest.config.ts exists    <span class="cmd">-></span>  npx jest --coverage
+<span class="highlight">else</span>                        <span class="cmd">-></span>  "No test framework detected"</pre>
+
+<h2 id="cicd-setup">CI/CD Setup Guide</h2>
+
+<div class="step">
+  <div class="step-num">1</div>
+  <div class="step-content">
+    <div class="step-title">Add the workflow file</div>
+    <div class="step-desc">Copy <code>.github/workflows/ci-agent.yml</code> from git-sentry into your project repository.</div>
+  </div>
+</div>
+<pre><span class="comment"># From your project root:</span>
+<span class="cmd">mkdir -p</span> .github/workflows
+<span class="cmd">cp</span> ~/git-sentry/.github/workflows/ci-agent.yml .github/workflows/</pre>
+
+<div class="step">
+  <div class="step-num">2</div>
+  <div class="step-content">
+    <div class="step-title">Add Anthropic API key to GitHub Secrets</div>
+    <div class="step-desc">The AI Review job needs a Claude API key. Add it as a repository secret.</div>
+  </div>
+</div>
+<pre><span class="comment"># Via GitHub CLI:</span>
+<span class="cmd">gh secret set</span> ANTHROPIC_API_KEY --body "sk-ant-api03-..."
+
+<span class="comment"># Or via GitHub UI:</span>
+<span class="comment"># Settings > Secrets > Actions > New repository secret</span>
+<span class="comment"># Name: ANTHROPIC_API_KEY</span>
+<span class="comment"># Value: your-api-key</span></pre>
+
+<div class="step">
+  <div class="step-num">3</div>
+  <div class="step-content">
+    <div class="step-title">Open a Pull Request</div>
+    <div class="step-desc">The workflow triggers automatically on PR open, sync, or reopen.</div>
+  </div>
+</div>
+<pre><span class="cmd">git checkout -b</span> feat/new-feature
+<span class="comment"># make changes...</span>
+<span class="cmd">git-sentry add</span> src/feature.ts     <span class="comment"># local review</span>
+<span class="cmd">git commit -m</span> <span class="str">"feat: add feature"</span>
+<span class="cmd">git-sentry push</span>                    <span class="comment"># local review + push</span>
+<span class="cmd">gh pr create</span>                        <span class="comment"># CI pipeline triggers</span></pre>
+
+<div class="step">
+  <div class="step-num">4</div>
+  <div class="step-content">
+    <div class="step-title">Review the AI comment</div>
+    <div class="step-desc">Within 30-60 seconds, Claude posts a detailed review as a PR comment.</div>
+  </div>
+</div>
+
+<div class="callout callout-warn">
+  <div class="callout-title">No API key? No problem.</div>
+  <div class="callout-text">The AI Review job has <code>if: secrets.ANTHROPIC_API_KEY != ''</code>. If no key is set, it silently skips. Security Scan and Test Coverage still run.</div>
+</div>
+
+<h2 id="cicd-flow">End-to-End Flow</h2>
+
+<p>Here's what a complete development cycle looks like with git-sentry:</p>
+
+<div style="margin: 24px 0;">
+  <div class="step" style="border-left-color: var(--gray-30);">
+    <div class="step-num" style="background: var(--gray-70);">1</div>
+    <div class="step-content">
+      <div class="step-title">Write Code</div>
+      <div class="step-desc">Develop your feature in a branch.</div>
+    </div>
+  </div>
+  <div class="step" style="border-left-color: var(--blue-60);">
+    <div class="step-num">2</div>
+    <div class="step-content">
+      <div class="step-title">git-sentry add (Local -- 2 agents, ~5s)</div>
+      <div class="step-desc">Stage files. Code Reviewer + Security Scanner give instant feedback. Fix critical issues before committing. <strong>Cost: $0</strong></div>
+    </div>
+  </div>
+  <div class="step" style="border-left-color: var(--gray-30);">
+    <div class="step-num" style="background: var(--gray-70);">3</div>
+    <div class="step-content">
+      <div class="step-title">git commit</div>
+      <div class="step-desc">Commit with confidence -- you already caught the obvious issues.</div>
+    </div>
+  </div>
+  <div class="step" style="border-left-color: var(--purple-60);">
+    <div class="step-num" style="background: var(--purple-60);">4</div>
+    <div class="step-content">
+      <div class="step-title">git-sentry push (Local -- 4 agents, ~15s)</div>
+      <div class="step-desc">Full review: Code Reviewer + Security Scanner + Test Gap Analyzer + Deploy Gatekeeper. Blocks push if score < 6 or any critical. <strong>Cost: $0</strong></div>
+    </div>
+  </div>
+  <div class="step" style="border-left-color: var(--green-50);">
+    <div class="step-num" style="background: var(--green-50);">5</div>
+    <div class="step-content">
+      <div class="step-title">Open PR / GitHub Actions (Cloud -- Claude API, ~45s)</div>
+      <div class="step-desc">3 CI jobs run in parallel: AI deep review (posts PR comment), secret scan, test coverage. Human reviews the AI feedback. <strong>Cost: ~$0.02/review</strong></div>
+    </div>
+  </div>
+  <div class="step" style="border-left-color: var(--green-50);">
+    <div class="step-num" style="background: var(--green-50);">6</div>
+    <div class="step-content">
+      <div class="step-title">Merge + Deploy</div>
+      <div class="step-desc">All checks pass, human approves, code merges. Two layers of AI review ensured quality.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SMART CI ==================== -->
+
+<h2 id="smart-ci">Smart Token Optimization</h2>
+
+<p>Instead of sending your entire PR diff to Claude Sonnet (expensive), git-sentry <strong>only sends files the local model flagged as complex</strong>. Simple utility files, config changes, and straightforward code get reviewed locally for free.</p>
+
+<div class="cicd-diagram">
+  <div class="cicd-row">
+    <div class="cicd-label">Local Push</div>
+    <div class="cicd-boxes">
+      <div class="cicd-box">22 files reviewed by Ollama</div>
+      <div class="cicd-box highlight">Complexity Analyzer runs</div>
+    </div>
+  </div>
+  <div class="cicd-down">|</div>
+  <div class="cicd-row">
+    <div class="cicd-label">markers.json</div>
+    <div class="cicd-boxes">
+      <div class="cicd-box" style="border-color: var(--red-60); color: var(--red-60);">3 complex files flagged</div>
+      <div class="cicd-box" style="border-color: var(--green-50); color: var(--green-50);">19 simple files skipped</div>
+    </div>
+  </div>
+  <div class="cicd-down">|</div>
+  <div class="cicd-row">
+    <div class="cicd-label">CI (Claude)</div>
+    <div class="cicd-boxes">
+      <div class="cicd-box highlight">Reviews only 3 complex files</div>
+      <div class="cicd-box" style="border-color: var(--green-50); color: var(--green-50);">~4,200 tokens saved</div>
+    </div>
+  </div>
+</div>
+
+<h3>How the Complexity Analyzer Works</h3>
+
+<p>After the local push review passes, the Complexity Analyzer scores every file on a 0-10 scale. Files scoring <strong>3 or above</strong> are marked for Sonnet review in CI.</p>
+
+<table>
+  <thead><tr><th>Signal</th><th>Weight</th><th>Why it needs deep review</th></tr></thead>
+  <tbody>
+    <tr><td>Auth/security-critical code</td><td><span class="tag tag-red">+3</span></td><td><code>auth</code>, <code>permission</code>, <code>jwt</code>, <code>oauth</code>, <code>session</code></td></tr>
+    <tr><td>Payment/financial code</td><td><span class="tag tag-red">+3</span></td><td><code>payment</code>, <code>charge</code>, <code>stripe</code>, <code>billing</code>, <code>refund</code></td></tr>
+    <tr><td>Cryptographic code</td><td><span class="tag tag-red">+3</span></td><td><code>encrypt</code>, <code>hmac</code>, <code>bcrypt</code>, <code>argon</code>, <code>cipher</code></td></tr>
+    <tr><td>Complex async patterns</td><td><span class="tag tag-yellow">+2</span></td><td><code>Promise.race</code>, <code>async *</code>, generators, <code>allSettled</code></td></tr>
+    <tr><td>Database operations</td><td><span class="tag tag-yellow">+2</span></td><td><code>transaction</code>, <code>rollback</code>, <code>JOIN</code>, <code>migration</code></td></tr>
+    <tr><td>Concurrency patterns</td><td><span class="tag tag-yellow">+2</span></td><td><code>mutex</code>, <code>throttle</code>, <code>worker</code>, <code>queue</code>, <code>semaphore</code></td></tr>
+    <tr><td>Security-sensitive path</td><td><span class="tag tag-yellow">+2</span></td><td>Files in <code>*/auth/*</code>, <code>*/middleware/*</code>, <code>*/admin/*</code></td></tr>
+    <tr><td>Large diff (100+ lines)</td><td><span class="tag tag-yellow">+2</span></td><td>Exceeds local model context window</td></tr>
+    <tr><td>Critical with vague suggestion</td><td><span class="tag tag-yellow">+2</span></td><td>Local model detected issue but unsure of fix</td></tr>
+    <tr><td>Single-agent finding</td><td><span class="tag tag-blue">+1</span></td><td>Only one agent flagged it -- needs cross-validation</td></tr>
+    <tr><td>Medium diff (50-100 lines)</td><td><span class="tag tag-blue">+1</span></td><td>Moderate complexity for local model</td></tr>
+    <tr><td>Cross-module imports</td><td><span class="tag tag-blue">+1</span></td><td>Cross-file dependencies local model can't trace</td></tr>
+  </tbody>
+</table>
+
+<h3>What CI Sees (Smart Mode vs Full Mode)</h3>
+
+<div class="card-grid">
+  <div class="card">
+    <div class="card-title">Smart Mode (with markers)</div>
+    <div class="card-desc">
+      Local AI reviewed all 22 files. Claude reviews only 3 complex files. ~4,200 tokens saved.
+      <br><br>
+      Claude gets <strong>local context</strong>: agent scores, findings, and complexity reasons. This helps it focus on what the local model missed.
+    </div>
+    <div class="card-tag"><span class="tag tag-green">~$0.005/review</span></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Full Mode (no markers)</div>
+    <div class="card-desc">
+      No markers.json found (developer didn't use git-sentry locally). Claude reviews the entire PR diff. Falls back to standard behavior.
+    </div>
+    <div class="card-tag"><span class="tag tag-yellow">~$0.02/review</span></div>
+  </div>
+</div>
+
+<h3>The markers.json File</h3>
+
+<pre><span class="comment">// .git-sentry/markers.json (auto-generated on push PASS)</span>
+{
+  <span class="str">"timestamp"</span>: <span class="str">"2026-05-21T18:30:00Z"</span>,
+  <span class="str">"branch"</span>: <span class="str">"feat/payments"</span>,
+  <span class="str">"commit"</span>: <span class="str">"a1b2c3d"</span>,
+  <span class="str">"totalFiles"</span>: <span class="highlight">22</span>,
+  <span class="str">"markedFiles"</span>: <span class="highlight">3</span>,
+  <span class="str">"estimatedTokensSaved"</span>: <span class="highlight">4200</span>,
+  <span class="str">"complexFiles"</span>: [
+    {
+      <span class="str">"file"</span>: <span class="str">"src/auth/login.ts"</span>,
+      <span class="str">"score"</span>: <span class="highlight">8</span>,
+      <span class="str">"reason"</span>: <span class="str">"auth-critical code, database operation, large diff"</span>,
+      <span class="str">"functions"</span>: [<span class="str">"authenticateUser"</span>, <span class="str">"refreshToken"</span>]
+    },
+    {
+      <span class="str">"file"</span>: <span class="str">"src/payments/stripe.ts"</span>,
+      <span class="str">"score"</span>: <span class="highlight">7</span>,
+      <span class="str">"reason"</span>: <span class="str">"financial code, cryptographic code, resilience pattern"</span>,
+      <span class="str">"functions"</span>: [<span class="str">"processPayment"</span>, <span class="str">"refundWithRetry"</span>]
+    }
+  ],
+  <span class="str">"localScores"</span>: {
+    <span class="str">"Code Reviewer"</span>: <span class="highlight">7.5</span>,
+    <span class="str">"Security Scanner"</span>: <span class="highlight">8.0</span>,
+    <span class="str">"Test Gap Analyzer"</span>: <span class="highlight">6.0</span>
+  }
+}</pre>
+
+<div class="callout callout-info">
+  <div class="callout-title">Cost comparison at scale</div>
+  <div class="callout-text">A team doing 50 PRs/day: Full mode costs ~$1/day ($30/month). Smart mode costs ~$0.25/day ($7.50/month). That's a <strong>75% reduction</strong> in API costs with no loss in review quality for complex code.</div>
+</div>
+
+<h3>Terminal Output</h3>
+
+<p>After a successful push, you'll see the markers summary:</p>
+
+<pre><span class="success">AI review passed. Pushing...</span>
+
+<span class="cmd">  CI Complexity Markers:</span>
+<span class="output">    22 total files | 3 marked for Sonnet | 19 skip
+</span><span class="success">    ~4,200 tokens saved</span>
+<span class="highlight">    -> src/auth/login.ts (8/10) [authenticateUser, refreshToken]</span>
+<span class="output">       auth-critical code, database operation, large diff</span>
+<span class="highlight">    -> src/payments/stripe.ts (7/10) [processPayment, refundWithRetry]</span>
+<span class="output">       financial code, cryptographic code, resilience pattern</span>
+<span class="highlight">    -> src/middleware/rate-limit.ts (5/10)</span>
+<span class="output">       concurrency pattern, cross-module import</span>
+
+<span class="output">    Markers written to .git-sentry/markers.json</span></pre>
+
+<!-- ==================== REFERENCE ==================== -->
+
+<h2 id="agents">The 4 Agents</h2>
+
+<div class="card-grid">
+  <div class="card">
+    <div class="card-title">Code Reviewer</div>
+    <div class="card-desc">Logic errors, bugs, anti-patterns, N+1 queries, incorrect async/await, performance issues, confusing naming.</div>
+    <div class="card-tag"><span class="tag tag-blue">add</span> <span class="tag tag-purple">push</span></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Security Scanner</div>
+    <div class="card-desc">Dual-phase: instant regex (secrets, eval, innerHTML, SQL concat) + LLM deep analysis (OWASP Top 10, auth gaps, SSRF).</div>
+    <div class="card-tag"><span class="tag tag-red">add</span> <span class="tag tag-red">push</span></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Test Gap Analyzer</div>
+    <div class="card-desc">Identifies source files changed without corresponding test files. Flags untested code paths, missing edge case coverage.</div>
+    <div class="card-tag"><span class="tag tag-purple">push only</span></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Deploy Gatekeeper</div>
+    <div class="card-desc">Aggregates all agent scores. Averages them. Blocks if score < threshold OR any critical findings exist. Final pass/block decision.</div>
+    <div class="card-tag"><span class="tag tag-green">push only</span></div>
+  </div>
+</div>
+
+<h2 id="scoring">Scoring System</h2>
+
+<table>
+  <thead><tr><th>Severity</th><th>Deduction</th><th>Example findings</th></tr></thead>
+  <tbody>
+    <tr><td><span class="tag tag-red">CRITICAL</span></td><td>-2.0 per finding</td><td>SQL injection, hardcoded API key, command injection, XSS</td></tr>
+    <tr><td><span class="tag tag-yellow">WARNING</span></td><td>-1.0 per finding</td><td>Missing null check, no tests, weak hash, innerHTML</td></tr>
+    <tr><td><span class="tag tag-blue">INFO</span></td><td>-0.3 per finding</td><td>Naming suggestion, minor optimization, code style</td></tr>
+  </tbody>
+</table>
+
+<div class="callout callout-danger">
+  <div class="callout-title">Zero-tolerance for critical findings</div>
+  <div class="callout-text">Even if the average score is 9.5/10, a single CRITICAL finding blocks the push. This prevents high code quality scores from masking security vulnerabilities.</div>
+</div>
+
+<h2 id="config">Configuration</h2>
+
+<table>
+  <thead><tr><th>Setting</th><th>Default</th><th>Description</th></tr></thead>
+  <tbody>
+    <tr><td><code>ollamaUrl</code></td><td>http://localhost:11434</td><td>Ollama API endpoint</td></tr>
+    <tr><td><code>ollamaModel</code></td><td>qwen2.5-coder:14b</td><td>Model for local review</td></tr>
+    <tr><td><code>scoreThreshold</code></td><td>6</td><td>Minimum score to allow push (0-10)</td></tr>
+    <tr><td><code>dashboardPort</code></td><td>3300</td><td>Web dashboard port</td></tr>
+    <tr><td><code>wsPort</code></td><td>3301</td><td>WebSocket port for live updates</td></tr>
+    <tr><td><code>enableCloud</code></td><td>false</td><td>Enable Claude API for local review</td></tr>
+    <tr><td><code>maxFileSize</code></td><td>50,000</td><td>Skip files larger than this (chars)</td></tr>
+  </tbody>
+</table>
+
+<div class="footer">
+  <strong>git-sentry</strong> -- AI-powered git guardian. Built by Deepak Singh Kandari. <a href="https://github.com/aptsalt/git-sentry" style="color: var(--blue-60);">github.com/aptsalt/git-sentry</a>
+</div>
+
+</div>
+</div>
+
+</body>
+</html>

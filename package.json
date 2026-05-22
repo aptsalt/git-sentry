@@ -1,0 +1,33 @@
+{
+  "name": "git-sentry",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI-powered git guardian — local LLM code review on every add/push + cloud CI agents",
+  "workspaces": [
+    "cli",
+    "dashboard"
+  ],
+  "scripts": {
+    "dev:cli": "npm run dev --workspace=cli",
+    "dev:dashboard": "npm run dev --workspace=dashboard",
+    "build": "npm run build --workspace=cli && npm run build --workspace=dashboard",
+    "build:cli": "npm run build --workspace=cli",
+    "build:dashboard": "npm run build --workspace=dashboard"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aptsalt/git-sentry.git"
+  },
+  "author": "Deepak Singh Kandari",
+  "license": "MIT",
+  "keywords": [
+    "git",
+    "ai",
+    "code-review",
+    "ollama",
+    "agents",
+    "cicd",
+    "devops",
+    "security"
+  ]
+}

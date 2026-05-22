@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>git-sentry | Technical Deep Dive</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #0a0a0f; --bg2: #12121a; --card: #1a1a2e; --border: #2a2a3e;
+    --text: #e0e0e0; --text2: #8888aa; --cyan: #00d4ff; --green: #00ff88;
+    --red: #ff4444; --yellow: #ffaa00; --purple: #aa66ff;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; line-height: 1.7; }
+  .container { max-width: 900px; margin: 0 auto; padding: 40px 24px; }
+  h1 { font-size: 2.5rem; font-weight: 800; background: linear-gradient(135deg, var(--cyan), var(--purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 8px; }
+  h2 { font-size: 1.4rem; color: var(--cyan); margin: 40px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 1.1rem; color: var(--text); margin: 24px 0 12px; }
+  p { margin-bottom: 16px; color: var(--text2); }
+  strong { color: var(--text); }
+  code { font-family: 'JetBrains Mono', 'Fira Code', monospace; background: var(--bg2); padding: 2px 6px; border-radius: 4px; font-size: 0.85em; color: var(--cyan); }
+  pre { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 20px; overflow-x: auto; margin: 16px 0; font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; line-height: 1.6; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin: 16px 0; }
+  .callout { border-left: 3px solid var(--cyan); padding: 16px 20px; background: rgba(0,212,255,0.05); border-radius: 0 8px 8px 0; margin: 16px 0; }
+  .callout-yellow { border-left-color: var(--yellow); background: rgba(255,170,0,0.05); }
+  .callout-green { border-left-color: var(--green); background: rgba(0,255,136,0.05); }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+  th { color: var(--cyan); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  td { color: var(--text2); }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; }
+  .tag-red { background: rgba(255,68,68,0.15); color: var(--red); }
+  .tag-green { background: rgba(0,255,136,0.15); color: var(--green); }
+  .tag-cyan { background: rgba(0,212,255,0.15); color: var(--cyan); }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .footer { text-align: center; padding: 40px; color: var(--text2); font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 40px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<h1>Technical Deep Dive</h1>
+<p style="font-size: 1.1rem;">How git-sentry works under the hood. For interview preparation and system understanding.</p>
+
+<h2>1. Agent Orchestration Pattern</h2>
+
+<p>The Orchestrator is the core coordination layer. It follows a <strong>fan-out/fan-in</strong> pattern:</p>
+
+<pre><span style="color: var(--green);">// orchestrator.ts — simplified</span>
+<span style="color: var(--purple);">async</span> runPush(): Promise&lt;boolean&gt; {
+  <span style="color: var(--green);">// 1. Parse git diff</span>
+  <span style="color: var(--cyan);">const</span> diff = <span style="color: var(--purple);">await</span> this.git.getUnpushedDiff();
+  <span style="color: var(--cyan);">const</span> files = this.git.parseDiff(diff);
+
+  <span style="color: var(--green);">// 2. Initialize agents</span>
+  <span style="color: var(--cyan);">const</span> reviewer = <span style="color: var(--purple);">new</span> CodeReviewerAgent(this.llm);
+  <span style="color: var(--cyan);">const</span> security = <span style="color: var(--purple);">new</span> SecurityScannerAgent(this.llm);
+  <span style="color: var(--cyan);">const</span> testGap  = <span style="color: var(--purple);">new</span> TestGapAnalyzerAgent(this.llm);
+
+  <span style="color: var(--green);">// 3. Fan-out: run in parallel</span>
+  <span style="color: var(--cyan);">const</span> results = <span style="color: var(--purple);">await</span> Promise.all([
+    reviewer.review(files, diff),
+    security.review(files, diff),
+    testGap.review(files, diff),
+  ]);
+
+  <span style="color: var(--green);">// 4. Fan-in: gatekeeper aggregates</span>
+  <span style="color: var(--cyan);">const</span> gate = gatekeeper.evaluate(results);
+  <span style="color: var(--purple);">return</span> gate.passed;
+}</pre>
+
+<div class="callout">
+<strong>Why Promise.all() and not sequential?</strong> Each agent is independent — they don't share state or depend on each other's output. Parallel execution cuts total time from ~12s to ~4s on a 3-file diff.
+</div>
+
+<h2>2. LLM Integration: Structured Prompts</h2>
+
+<p>The biggest challenge with LLM-powered tools is <strong>parsing non-deterministic output</strong>. git-sentry solves this with structured prompts:</p>
+
+<pre><span style="color: var(--green);">// System prompt forces structured output</span>
+<span style="color: var(--cyan);">const</span> SYSTEM_PROMPT = `
+For each issue, output EXACTLY one line in this format:
+<span style="color: var(--yellow);">SEVERITY|filepath:line|description|suggestion</span>
+
+Where SEVERITY is one of: CRITICAL, WARNING, INFO
+Do NOT output anything else.
+`;</pre>
+
+<p>The <code>parseFindings()</code> method uses regex to extract structured data:</p>
+
+<pre><span style="color: var(--green);">// base.ts — finding parser</span>
+<span style="color: var(--cyan);">const</span> match = line.match(
+  /^(CRITICAL|WARNING|INFO)\|([^|]+?)(?::(\d+))?\|([^|]+?)(?:\|(.+))?$/
+);
+<span style="color: var(--green);">// Captures: [severity, file, line?, message, suggestion?]</span></pre>
+
+<div class="callout callout-yellow">
+<strong>Graceful degradation:</strong> If the LLM returns unparseable output (hallucination, markdown, etc.), parseFindings returns an empty array. The agent doesn't crash — it just reports zero findings. The Security Scanner's Phase 1 (static regex) still catches secrets.
+</div>
+
+<h2>3. Security Scanner: Dual-Phase Architecture</h2>
+
+<p>The Security Scanner is the most architecturally interesting agent because it uses <strong>two phases</strong>:</p>
+
+<table>
+<tr><th>Phase</th><th>Method</th><th>Speed</th><th>What it catches</th></tr>
+<tr><td><span class="tag tag-green">Phase 1</span></td><td>Static regex</td><td>&lt;100ms</td><td>API keys, tokens, private keys, eval(), innerHTML, SQL concat</td></tr>
+<tr><td><span class="tag tag-cyan">Phase 2</span></td><td>LLM analysis</td><td>2-4s</td><td>Auth gaps, SSRF, business logic vulns, context-dependent issues</td></tr>
+</table>
+
+<pre><span style="color: var(--green);">// Phase 1: runs WITHOUT LLM (instant, deterministic)</span>
+<span style="color: var(--cyan);">const</span> SECRET_PATTERNS = [
+  { pattern: /sk-[A-Za-z0-9]{32,}/,    msg: <span style="color: var(--yellow);">"OpenAI key"</span> },
+  { pattern: /ghp_[A-Za-z0-9]{36}/,    msg: <span style="color: var(--yellow);">"GitHub PAT"</span> },
+  { pattern: /AKIA[0-9A-Z]{16}/,       msg: <span style="color: var(--yellow);">"AWS key"</span> },
+];
+
+<span style="color: var(--green);">// Phase 2: LLM for deep analysis</span>
+<span style="color: var(--cyan);">const</span> response = <span style="color: var(--purple);">await</span> this.llm.generate(diffText, SECURITY_PROMPT);
+<span style="color: var(--cyan);">const</span> findings = this.parseFindings(response, this.name);
+allFindings.push(...findings);</pre>
+
+<h2>4. Scoring Algorithm</h2>
+
+<p>Each agent starts at <strong>10/10</strong> and loses points per finding:</p>
+
+<table>
+<tr><th>Severity</th><th>Deduction</th><th>Example</th></tr>
+<tr><td><span class="tag tag-red">CRITICAL</span></td><td>-2.0 points</td><td>SQL injection, hardcoded secret</td></tr>
+<tr><td style="color: var(--yellow);">WARNING</td><td>-1.0 points</td><td>Missing null check, no tests</td></tr>
+<tr><td style="color: var(--cyan);">INFO</td><td>-0.3 points</td><td>Naming suggestion, minor style</td></tr>
+</table>
+
+<p>The <strong>Deploy Gatekeeper</strong> has a strict policy:</p>
+
+<pre><span style="color: var(--green);">// gatekeeper.ts</span>
+<span style="color: var(--cyan);">const</span> passed =
+  overallScore >= this.threshold  <span style="color: var(--green);">// default: 6/10</span>
+  && criticalCount === 0;         <span style="color: var(--green);">// zero tolerance for criticals</span></pre>
+
+<div class="callout callout-green">
+<strong>Key insight:</strong> Even a 9.5/10 average score gets blocked if there's 1 critical finding. This prevents a high code quality score from masking a security vulnerability.
+</div>
+
+<h2>5. Real-time Communication</h2>
+
+<p>The CLI and dashboard communicate via <strong>WebSocket</strong>:</p>
+
+<pre><span style="color: var(--green);">// CLI broadcasts events</span>
+ws.broadcast({
+  type: <span style="color: var(--yellow);">"agent:progress"</span>,
+  data: { agent: <span style="color: var(--yellow);">"Security Scanner"</span>, progress: 55, findings: [...] }
+});
+
+<span style="color: var(--green);">// Dashboard receives via useWebSocket hook</span>
+ws.onmessage = (event) => {
+  <span style="color: var(--cyan);">const</span> msg = JSON.parse(event.data);
+  <span style="color: var(--purple);">switch</span> (msg.type) {
+    <span style="color: var(--purple);">case</span> <span style="color: var(--yellow);">"agent:progress"</span>:
+      setAgents(prev => new Map(prev).set(msg.data.agent, msg.data));
+      <span style="color: var(--purple);">break</span>;
+  }
+};</pre>
+
+<h3>Event Types</h3>
+<table>
+<tr><th>Event</th><th>When</th><th>Data</th></tr>
+<tr><td><code>review:start</code></td><td>Review begins</td><td>id, branch, files[]</td></tr>
+<tr><td><code>agent:progress</code></td><td>Agent updates</td><td>agent, status, progress%, currentFile, findings[]</td></tr>
+<tr><td><code>agent:complete</code></td><td>Agent finishes</td><td>agent, status=done, findings[]</td></tr>
+<tr><td><code>review:complete</code></td><td>All done</td><td>Full ReviewSession object</td></tr>
+</table>
+
+<h2>6. Data Persistence</h2>
+
+<p>Review history is stored in <strong>SQLite</strong> at <code>~/.git-sentry/reviews.db</code>:</p>
+
+<pre><span style="color: var(--purple);">CREATE TABLE</span> reviews (
+  id TEXT <span style="color: var(--cyan);">PRIMARY KEY</span>,     <span style="color: var(--green);">-- nanoid(10)</span>
+  timestamp TEXT,              <span style="color: var(--green);">-- ISO 8601</span>
+  branch TEXT,
+  command TEXT,                <span style="color: var(--green);">-- 'add' or 'push'</span>
+  files_changed TEXT,          <span style="color: var(--green);">-- JSON array</span>
+  results TEXT,                <span style="color: var(--green);">-- JSON array of ReviewResult</span>
+  overall_score REAL,
+  passed INTEGER               <span style="color: var(--green);">-- 0 or 1</span>
+);</pre>
+
+<div class="callout">
+<strong>Why SQLite over a remote DB?</strong> git-sentry is a developer tool. SQLite is zero-config, portable, and fast. WAL mode allows concurrent reads while writing. For team use, this could be swapped for Supabase.
+</div>
+
+<h2>7. Git Hook Integration</h2>
+
+<p>When you run <code>git sentry install</code>, it installs two hooks:</p>
+
+<table>
+<tr><th>Hook</th><th>Trigger</th><th>What it does</th></tr>
+<tr><td><code>prepare-commit-msg</code></td><td>Before commit editor</td><td>Quick review of staged changes</td></tr>
+<tr><td><code>pre-push</code></td><td>Before push</td><td>Full 4-agent review, blocks if failed</td></tr>
+</table>
+
+<p>Hooks are non-destructive:</p>
+<ul style="color: var(--text2); margin: 12px 0 12px 20px;">
+<li>Existing hooks are backed up to <code>.bak</code></li>
+<li><code>git sentry uninstall</code> restores backups</li>
+<li><code>git push --no-verify</code> bypasses the hook</li>
+</ul>
+
+<h2>8. Architecture Decisions</h2>
+
+<table>
+<tr><th>Decision</th><th>Chosen</th><th>Alternative</th><th>Reasoning</th></tr>
+<tr><td>Agent execution</td><td>Parallel (Promise.all)</td><td>Sequential</td><td>3x faster, agents are independent</td></tr>
+<tr><td>LLM output</td><td>Structured text (pipe-delimited)</td><td>JSON</td><td>Small models produce more reliable delimited text than JSON</td></tr>
+<tr><td>Local LLM</td><td>Ollama</td><td>llama.cpp, vLLM</td><td>Simplest setup, cross-platform, model management built-in</td></tr>
+<tr><td>Storage</td><td>SQLite</td><td>PostgreSQL, file-based</td><td>Zero config, SQL queries, WAL for concurrency</td></tr>
+<tr><td>Real-time</td><td>WebSocket</td><td>SSE, polling</td><td>Bidirectional, lower overhead, built-in reconnect</td></tr>
+<tr><td>Monorepo</td><td>npm workspaces</td><td>Turborepo, Nx</td><td>Sufficient for 2 packages, minimal config</td></tr>
+<tr><td>CLI framework</td><td>Commander</td><td>yargs, oclif</td><td>Lightweight, widely used, simple API</td></tr>
+</table>
+
+<h2>9. Scaling Considerations</h2>
+
+<h3>For Team Use</h3>
+<ul style="color: var(--text2); margin: 12px 0 12px 20px;">
+<li>Replace SQLite with Supabase for shared review history</li>
+<li>Add <code>.git-sentry.yml</code> per-repo config</li>
+<li>Create GitHub App for auto CI workflow installation</li>
+<li>Team analytics: who triggers most blocks, common patterns</li>
+<li>Publish to npm as <code>git-sentry</code> global package</li>
+</ul>
+
+<h3>For Enterprise</h3>
+<ul style="color: var(--text2); margin: 12px 0 12px 20px;">
+<li>Self-hosted Ollama server for the team (centralized GPU)</li>
+<li>Custom agent plugins (compliance checker, license scanner)</li>
+<li>Integration with Jira/Linear for auto-issue creation on blocks</li>
+<li>Metrics dashboard for engineering managers</li>
+</ul>
+
+</div>
+
+<div class="footer">
+  <strong>git-sentry</strong> | Technical Deep Dive | Built by Deepak Singh Kandari
+</div>
+
+</body>
+</html>

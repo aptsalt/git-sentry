@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>git-sentry | AI Code Guardian</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #0a0a0f; --bg2: #12121a; --card: #1a1a2e; --border: #2a2a3e;
+    --text: #e0e0e0; --text2: #8888aa; --cyan: #00d4ff; --green: #00ff88;
+    --red: #ff4444; --yellow: #ffaa00; --purple: #aa66ff;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; line-height: 1.6; }
+  .mono { font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace; }
+
+  /* Hero */
+  .hero { text-align: center; padding: 80px 20px 60px; position: relative; overflow: hidden; }
+  .hero::before { content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: radial-gradient(circle at 50% 50%, rgba(0,212,255,0.05) 0%, transparent 50%); }
+  .hero h1 { font-size: 3.5rem; font-weight: 800; background: linear-gradient(135deg, var(--cyan), var(--purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 16px; }
+  .hero .subtitle { font-size: 1.2rem; color: var(--text2); max-width: 600px; margin: 0 auto 32px; }
+  .badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; margin: 0 4px; }
+  .badge-cyan { background: rgba(0,212,255,0.1); color: var(--cyan); border: 1px solid rgba(0,212,255,0.3); }
+  .badge-green { background: rgba(0,255,136,0.1); color: var(--green); border: 1px solid rgba(0,255,136,0.3); }
+  .badge-purple { background: rgba(170,102,255,0.1); color: var(--purple); border: 1px solid rgba(170,102,255,0.3); }
+
+  /* Container */
+  .container { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+  /* Section */
+  .section { padding: 60px 0; }
+  .section-title { font-size: 1.5rem; font-weight: 700; margin-bottom: 8px; color: var(--cyan); }
+  .section-desc { color: var(--text2); margin-bottom: 32px; }
+
+  /* Cards */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 28px; transition: border-color 0.2s; }
+  .card:hover { border-color: rgba(0,212,255,0.3); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+
+  /* Agent Cards */
+  .agent-card { text-align: center; }
+  .agent-icon { width: 56px; height: 56px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 800; margin: 0 auto 16px; }
+  .agent-name { font-weight: 700; font-size: 0.95rem; margin-bottom: 4px; }
+  .agent-desc { font-size: 0.8rem; color: var(--text2); }
+  .agent-tag { font-size: 0.7rem; margin-top: 8px; padding: 2px 8px; border-radius: 10px; display: inline-block; }
+
+  /* Architecture */
+  .arch-box { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin: 12px 0; }
+  .arch-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text2); margin-bottom: 8px; }
+  .arch-flow { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .arch-node { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 20px; font-size: 0.85rem; }
+  .arch-arrow { color: var(--cyan); font-weight: 700; font-size: 1.2rem; }
+
+  /* Terminal */
+  .terminal { background: #0d1117; border: 1px solid #30363d; border-radius: 12px; overflow: hidden; font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; }
+  .terminal-bar { background: #161b22; padding: 10px 16px; display: flex; align-items: center; gap: 8px; }
+  .terminal-dot { width: 12px; height: 12px; border-radius: 50%; }
+  .terminal-body { padding: 20px; line-height: 1.7; overflow-x: auto; }
+  .t-cyan { color: var(--cyan); }
+  .t-green { color: var(--green); }
+  .t-red { color: var(--red); }
+  .t-yellow { color: var(--yellow); }
+  .t-gray { color: #6e7681; }
+  .t-purple { color: var(--purple); }
+  .t-white { color: #e6edf3; }
+
+  /* Stats */
+  .stat-value { font-size: 2.2rem; font-weight: 800; }
+  .stat-label { font-size: 0.8rem; color: var(--text2); margin-top: 4px; }
+
+  /* Score Circle */
+  .score-circle { width: 80px; height: 80px; border-radius: 50%; border: 3px solid; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 800; margin: 0 auto; }
+
+  /* Progress bars */
+  .progress-track { height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; margin: 8px 0; }
+  .progress-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+
+  /* Tech stack */
+  .tech-pill { display: inline-block; padding: 6px 14px; border-radius: 8px; font-size: 0.8rem; margin: 4px; background: var(--bg); border: 1px solid var(--border); }
+
+  /* Footer */
+  .footer { text-align: center; padding: 40px; color: var(--text2); font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 60px; }
+
+  @media (max-width: 768px) {
+    .grid-2, .grid-4 { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 2rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Hero -->
+<div class="hero">
+  <h1>git-sentry</h1>
+  <p class="subtitle">AI-powered git guardian. Local LLM code review on every add and push. Real-time dashboard. Zero cost.</p>
+  <div>
+    <span class="badge badge-cyan">TypeScript</span>
+    <span class="badge badge-green">Ollama</span>
+    <span class="badge badge-purple">Multi-Agent</span>
+    <span class="badge badge-cyan">Next.js</span>
+    <span class="badge badge-green">GitHub Actions</span>
+  </div>
+</div>
+
+<div class="container">
+
+<!-- Two-Layer Architecture -->
+<div class="section">
+  <div class="section-title">Two-Layer AI Review</div>
+  <div class="section-desc">Fast local feedback + deep cloud analysis. Best of both worlds.</div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
+        <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(0,255,136,0.1); display: flex; align-items: center; justify-content: center; color: var(--green); font-weight: 800;">L</div>
+        <div>
+          <div style="font-weight: 700;">Local Layer</div>
+          <div style="font-size: 0.8rem; color: var(--text2);">Ollama + Qwen2.5-Coder on RTX 4090</div>
+        </div>
+      </div>
+      <ul style="list-style: none; font-size: 0.9rem; color: var(--text2);">
+        <li style="margin-bottom: 6px;"><span style="color: var(--green);">+</span> Zero cost, zero latency</li>
+        <li style="margin-bottom: 6px;"><span style="color: var(--green);">+</span> Code never leaves machine</li>
+        <li style="margin-bottom: 6px;"><span style="color: var(--green);">+</span> Runs on git add + git push</li>
+        <li><span style="color: var(--green);">+</span> 4 specialized agents</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
+        <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(170,102,255,0.1); display: flex; align-items: center; justify-content: center; color: var(--purple); font-weight: 800;">C</div>
+        <div>
+          <div style="font-weight: 700;">Cloud Layer</div>
+          <div style="font-size: 0.8rem; color: var(--text2);">Claude API in GitHub Actions</div>
+        </div>
+      </div>
+      <ul style="list-style: none; font-size: 0.9rem; color: var(--text2);">
+        <li style="margin-bottom: 6px;"><span style="color: var(--purple);">+</span> Deep analysis on PR open</li>
+        <li style="margin-bottom: 6px;"><span style="color: var(--purple);">+</span> Full repo context access</li>
+        <li style="margin-bottom: 6px;"><span style="color: var(--purple);">+</span> Inline PR comments</li>
+        <li><span style="color: var(--purple);">+</span> Security + dependency audit</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- 4 Agents -->
+<div class="section">
+  <div class="section-title">4 Specialized Agents</div>
+  <div class="section-desc">Each agent has a focused role, runs in parallel, reports independently.</div>
+
+  <div class="grid-4">
+    <div class="card agent-card">
+      <div class="agent-icon" style="background: rgba(0,212,255,0.1); color: var(--cyan);">R</div>
+      <div class="agent-name">Code Reviewer</div>
+      <div class="agent-desc">Logic errors, bugs, anti-patterns, performance issues</div>
+      <div class="agent-tag" style="background: rgba(0,212,255,0.1); color: var(--cyan);">add + push</div>
+    </div>
+    <div class="card agent-card">
+      <div class="agent-icon" style="background: rgba(255,68,68,0.1); color: var(--red);">S</div>
+      <div class="agent-name">Security Scanner</div>
+      <div class="agent-desc">OWASP Top 10, secrets, injection, XSS, SSRF</div>
+      <div class="agent-tag" style="background: rgba(255,68,68,0.1); color: var(--red);">add + push</div>
+    </div>
+    <div class="card agent-card">
+      <div class="agent-icon" style="background: rgba(255,170,0,0.1); color: var(--yellow);">T</div>
+      <div class="agent-name">Test Gap Analyzer</div>
+      <div class="agent-desc">Untested code paths, missing test files</div>
+      <div class="agent-tag" style="background: rgba(255,170,0,0.1); color: var(--yellow);">push only</div>
+    </div>
+    <div class="card agent-card">
+      <div class="agent-icon" style="background: rgba(0,255,136,0.1); color: var(--green);">G</div>
+      <div class="agent-name">Deploy Gatekeeper</div>
+      <div class="agent-desc">Score aggregation, pass/block decision</div>
+      <div class="agent-tag" style="background: rgba(0,255,136,0.1); color: var(--green);">push only</div>
+    </div>
+  </div>
+</div>
+
+<!-- Terminal Demo -->
+<div class="section">
+  <div class="section-title">Terminal Experience</div>
+  <div class="section-desc">Beautiful CLI output with real-time agent progress.</div>
+
+  <div class="terminal">
+    <div class="terminal-bar">
+      <div class="terminal-dot" style="background: #ff5f57;"></div>
+      <div class="terminal-dot" style="background: #febc2e;"></div>
+      <div class="terminal-dot" style="background: #28c840;"></div>
+      <span style="color: #8b949e; font-size: 0.75rem; margin-left: 8px;">git sentry push</span>
+    </div>
+    <div class="terminal-body">
+<span class="t-cyan">Pre-push review: 3 files with qwen2.5-coder:7b...</span>
+
+<span class="t-cyan">+-  git-sentry push  ----------------------------------------+</span>
+<span class="t-cyan">|</span>  Branch: <span class="t-white">feature/auth</span>
+<span class="t-cyan">+- Agents -----------------------------------------------+</span>
+<span class="t-cyan">|</span>  <span class="t-green">[+]</span> Code Reviewer        <span class="t-green">|||||||||||||||||||||||||||||| 100%</span>
+<span class="t-cyan">|</span>  <span class="t-green">[+]</span> Security Scanner     <span class="t-green">|||||||||||||||||||||||||||||| 100%</span>
+<span class="t-cyan">|</span>  <span class="t-yellow">[*]</span> Test Gap Analyzer    <span class="t-yellow">||||||||||||||||||</span><span class="t-gray">||||||||||||</span>  <span class="t-yellow">60%</span>
+<span class="t-cyan">|</span>  <span class="t-gray">[-]</span> Deploy Gatekeeper    <span class="t-gray">||||||||||||||||||||||||||||||</span>  <span class="t-gray">waiting</span>
+<span class="t-cyan">+- Findings ---------------------------------------------+</span>
+<span class="t-cyan">|</span>  <span class="t-red">[X]</span> <span class="t-red">src/auth.ts:23 -- SQL injection via concatenation</span>
+<span class="t-cyan">|</span>  <span class="t-red">[X]</span> <span class="t-red">src/auth.ts:45 -- Plaintext password storage</span>
+<span class="t-cyan">|</span>  <span class="t-yellow">[!]</span> <span class="t-yellow">src/api/users.ts:12 -- Missing null check</span>
+<span class="t-cyan">+--------------------------------------------------------+</span>
+<span class="t-cyan">|</span>  <span class="t-red">2 critical</span>  <span class="t-yellow">1 warning</span>  <span class="t-gray">4.2s elapsed</span>
+<span class="t-cyan">+--------------------------------------------------------+</span>
+
+<span class="t-cyan">+- Review Complete ---------------------------------------+</span>
+<span class="t-cyan">|</span>  R Code Reviewer         <span class="t-red">5.0/10</span>  <span class="t-gray">2.1s</span>
+<span class="t-cyan">|</span>  S Security Scanner      <span class="t-red">3.0/10</span>  <span class="t-gray">1.5s</span>
+<span class="t-cyan">|</span>  T Test Gap Analyzer     <span class="t-yellow">6.0/10</span>  <span class="t-gray">1.8s</span>
+<span class="t-cyan">|</span>  G Deploy Gatekeeper     <span class="t-red">0/10</span>   <span class="t-gray">0.0s</span>
+<span class="t-cyan">+--------------------------------------------------------+</span>
+<span class="t-cyan">|</span>  Overall: <span class="t-red" style="font-weight:700;">4.7/10</span>  Status: <span class="t-red" style="font-weight:700;">BLOCK</span>
+<span class="t-cyan">+--------------------------------------------------------+</span>
+
+<span class="t-red" style="font-weight: 700;">Push blocked by git-sentry. Fix critical issues before pushing.</span>
+    </div>
+  </div>
+</div>
+
+<!-- Dashboard Preview -->
+<div class="section">
+  <div class="section-title">Real-time Web Dashboard</div>
+  <div class="section-desc">Monitor agent activity, review history, and stats at localhost:3300.</div>
+
+  <div class="card" style="padding: 0; overflow: hidden;">
+    <!-- Mock dashboard -->
+    <div style="display: flex; min-height: 480px;">
+      <!-- Sidebar -->
+      <div style="width: 180px; background: var(--bg2); border-right: 1px solid var(--border); padding: 20px;">
+        <div style="color: var(--cyan); font-weight: 700; font-size: 1rem; margin-bottom: 4px;">git-sentry</div>
+        <div style="color: var(--text2); font-size: 0.7rem; margin-bottom: 24px;">AI Code Guardian</div>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <div style="padding: 8px 12px; border-radius: 8px; font-size: 0.8rem; background: rgba(0,212,255,0.1); color: var(--cyan);">~ Overview</div>
+          <div style="padding: 8px 12px; border-radius: 8px; font-size: 0.8rem; color: var(--text2);">> Live</div>
+          <div style="padding: 8px 12px; border-radius: 8px; font-size: 0.8rem; color: var(--text2);"># History</div>
+          <div style="padding: 8px 12px; border-radius: 8px; font-size: 0.8rem; color: var(--text2);">* Settings</div>
+        </div>
+      </div>
+      <!-- Main content -->
+      <div style="flex: 1; padding: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+          <div>
+            <div style="font-size: 1.3rem; font-weight: 700;">Overview</div>
+            <div style="font-size: 0.8rem; color: var(--text2);">AI review metrics</div>
+          </div>
+          <div class="score-circle" style="border-color: var(--green); color: var(--green); width: 52px; height: 52px; font-size: 1rem;">8.2</div>
+        </div>
+        <!-- Stats row -->
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px;">
+          <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px;">
+            <div style="font-size: 0.65rem; color: var(--text2); text-transform: uppercase;">Reviews</div>
+            <div style="font-size: 1.6rem; font-weight: 800; color: var(--cyan);">47</div>
+          </div>
+          <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px;">
+            <div style="font-size: 0.65rem; color: var(--text2); text-transform: uppercase;">Issues</div>
+            <div style="font-size: 1.6rem; font-weight: 800; color: var(--yellow);">23</div>
+          </div>
+          <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px;">
+            <div style="font-size: 0.65rem; color: var(--text2); text-transform: uppercase;">Blocked</div>
+            <div style="font-size: 1.6rem; font-weight: 800; color: var(--red);">3</div>
+          </div>
+          <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px;">
+            <div style="font-size: 0.65rem; color: var(--text2); text-transform: uppercase;">Avg Score</div>
+            <div style="font-size: 1.6rem; font-weight: 800; color: var(--green);">8.2</div>
+          </div>
+        </div>
+        <!-- Chart placeholder -->
+        <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px;">
+          <div style="font-size: 0.7rem; color: var(--text2); margin-bottom: 12px;">REVIEW ACTIVITY (7 DAYS)</div>
+          <div style="display: flex; align-items: flex-end; gap: 8px; height: 80px;">
+            <div style="flex:1; display: flex; flex-direction: column; align-items: center; gap: 4px;">
+              <div style="width: 100%; border-radius: 4px 4px 0 0; background: linear-gradient(var(--cyan), var(--purple)); height: 53%;"></div>
+              <span style="font-size: 0.6rem; color: var(--text2);">M</span>
+            </div>
+            <div style="flex:1; display: flex; flex-direction: column; align-items: center; gap: 4px;">
+              <div style="width: 100%; border-radius: 4px 4px 0 0; background: linear-gradient(var(--cyan), var(--purple)); height: 80%;"></div>
+              <span style="font-size: 0.6rem; color: var(--text2);">T</span>
+            </div>
+            <div style="flex:1; display: flex; flex-direction: column; align-items: center; gap: 4px;">
+              <div style="width: 100%; border-radius: 4px 4px 0 0; background: linear-gradient(var(--cyan), var(--purple)); height: 40%;"></div>
+              <span style="font-size: 0.6rem; color: var(--text2);">W</span>
+            </div>
+            <div style="flex:1; display: flex; flex-direction: column; align-items: center; gap: 4px;">
+              <div style="width: 100%; border-radius: 4px 4px 0 0; background: linear-gradient(var(--cyan), var(--purple)); height: 60%;"></div>
+              <span style="font-size: 0.6rem; color: var(--text2);">T</span>
+            </div>
+            <div style="flex:1; display: flex; flex-direction: column; align-items: center; gap: 4px;">
+              <div style="width: 100%; border-radius: 4px 4px 0 0; background: linear-gradient(var(--cyan), var(--purple)); height: 100%;"></div>
+              <span style="font-size: 0.6rem; color: var(--text2);">F</span>
+            </div>
+            <div style="flex:1; display: flex; flex-direction: column; align-items: center; gap: 4px;">
+              <div style="width: 100%; border-radius: 4px 4px 0 0; background: linear-gradient(var(--cyan), var(--purple)); height: 20%;"></div>
+              <span style="font-size: 0.6rem; color: var(--text2);">S</span>
+            </div>
+            <div style="flex:1; display: flex; flex-direction: column; align-items: center; gap: 4px;">
+              <div style="width: 100%; border-radius: 4px 4px 0 0; background: linear-gradient(var(--cyan), var(--purple)); height: 13%;"></div>
+              <span style="font-size: 0.6rem; color: var(--text2);">S</span>
+            </div>
+          </div>
+        </div>
+        <!-- Recent reviews -->
+        <div style="font-size: 0.7rem; color: var(--text2); margin-bottom: 8px;">RECENT REVIEWS</div>
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <span style="font-size: 0.7rem; padding: 2px 8px; border-radius: 10px; background: rgba(170,102,255,0.15); color: var(--purple);">push</span>
+              <span style="font-size: 0.85rem; font-weight: 600; margin-left: 8px;">feat/payments</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <div style="width: 6px; height: 6px; border-radius: 50%; background: var(--green);"></div>
+              <span style="font-size: 1.1rem; font-weight: 700; color: var(--green);">8.5</span>
+            </div>
+          </div>
+          <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <span style="font-size: 0.7rem; padding: 2px 8px; border-radius: 10px; background: rgba(170,102,255,0.15); color: var(--purple);">push</span>
+              <span style="font-size: 0.85rem; font-weight: 600; margin-left: 8px;">feat/admin-panel</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <div style="width: 6px; height: 6px; border-radius: 50%; background: var(--red);"></div>
+              <span style="font-size: 1.1rem; font-weight: 700; color: var(--red);">4.2</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Architecture Diagram -->
+<div class="section">
+  <div class="section-title">Architecture</div>
+  <div class="section-desc">How the pieces fit together.</div>
+
+  <div class="card">
+    <div class="arch-box">
+      <div class="arch-label">Developer Machine (Local)</div>
+      <div class="arch-flow">
+        <div class="arch-node" style="border-color: var(--cyan);">git sentry add/push</div>
+        <div class="arch-arrow">&rarr;</div>
+        <div class="arch-node" style="border-color: var(--yellow);">Orchestrator</div>
+        <div class="arch-arrow">&rarr;</div>
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <div class="arch-node" style="border-color: var(--cyan); font-size: 0.75rem;">Code Reviewer</div>
+          <div class="arch-node" style="border-color: var(--red); font-size: 0.75rem;">Security Scanner</div>
+          <div class="arch-node" style="border-color: var(--yellow); font-size: 0.75rem;">Test Gap Analyzer</div>
+          <div class="arch-node" style="border-color: var(--green); font-size: 0.75rem;">Deploy Gatekeeper</div>
+        </div>
+        <div class="arch-arrow">&rarr;</div>
+        <div class="arch-node" style="border-color: var(--green);">Ollama (GPU)</div>
+      </div>
+    </div>
+    <div style="text-align: center; color: var(--text2); font-size: 1.2rem; margin: 16px 0;">&darr; WebSocket &darr;</div>
+    <div class="arch-box">
+      <div class="arch-label">Dashboard (localhost:3300)</div>
+      <div class="arch-flow">
+        <div class="arch-node">Live Progress</div>
+        <div class="arch-node">Findings Stream</div>
+        <div class="arch-node">Review History</div>
+        <div class="arch-node">SQLite DB</div>
+      </div>
+    </div>
+    <div style="text-align: center; color: var(--text2); font-size: 1.2rem; margin: 16px 0;">&darr; git push &darr;</div>
+    <div class="arch-box">
+      <div class="arch-label">GitHub (Cloud CI)</div>
+      <div class="arch-flow">
+        <div class="arch-node" style="border-color: var(--purple);">PR Opened</div>
+        <div class="arch-arrow">&rarr;</div>
+        <div class="arch-node" style="border-color: var(--purple);">Claude API Review</div>
+        <div class="arch-arrow">&rarr;</div>
+        <div class="arch-node" style="border-color: var(--purple);">PR Comment</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tech Stack -->
+<div class="section">
+  <div class="section-title">Tech Stack</div>
+  <div class="section-desc">Production-grade tooling throughout.</div>
+
+  <div class="card">
+    <div style="margin-bottom: 16px;">
+      <div style="font-size: 0.75rem; color: var(--text2); margin-bottom: 8px;">CLI</div>
+      <span class="tech-pill">TypeScript</span>
+      <span class="tech-pill">Commander</span>
+      <span class="tech-pill">simple-git</span>
+      <span class="tech-pill">chalk</span>
+      <span class="tech-pill">Zod</span>
+      <span class="tech-pill">better-sqlite3</span>
+    </div>
+    <div style="margin-bottom: 16px;">
+      <div style="font-size: 0.75rem; color: var(--text2); margin-bottom: 8px;">LLM</div>
+      <span class="tech-pill" style="border-color: var(--green); color: var(--green);">Ollama</span>
+      <span class="tech-pill" style="border-color: var(--green); color: var(--green);">Qwen2.5-Coder</span>
+      <span class="tech-pill" style="border-color: var(--purple); color: var(--purple);">Claude API</span>
+      <span class="tech-pill" style="border-color: var(--purple); color: var(--purple);">RTX 4090</span>
+    </div>
+    <div style="margin-bottom: 16px;">
+      <div style="font-size: 0.75rem; color: var(--text2); margin-bottom: 8px;">Dashboard</div>
+      <span class="tech-pill">Next.js 15</span>
+      <span class="tech-pill">React 19</span>
+      <span class="tech-pill">Tailwind CSS 4</span>
+      <span class="tech-pill">WebSocket</span>
+    </div>
+    <div>
+      <div style="font-size: 0.75rem; color: var(--text2); margin-bottom: 8px;">CI/CD</div>
+      <span class="tech-pill">GitHub Actions</span>
+      <span class="tech-pill">github-script</span>
+      <span class="tech-pill">npm workspaces</span>
+    </div>
+  </div>
+</div>
+
+<!-- Key Stats -->
+<div class="section">
+  <div class="section-title">Key Numbers</div>
+  <div class="grid-4">
+    <div class="card" style="text-align: center;">
+      <div class="stat-value" style="color: var(--cyan);">4</div>
+      <div class="stat-label">Specialized Agents</div>
+    </div>
+    <div class="card" style="text-align: center;">
+      <div class="stat-value" style="color: var(--green);">~3s</div>
+      <div class="stat-label">Local Review Time</div>
+    </div>
+    <div class="card" style="text-align: center;">
+      <div class="stat-value" style="color: var(--yellow);">$0</div>
+      <div class="stat-label">Local Review Cost</div>
+    </div>
+    <div class="card" style="text-align: center;">
+      <div class="stat-value" style="color: var(--purple);">2</div>
+      <div class="stat-label">Review Layers</div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<div class="footer">
+  Built by <strong>Deepak Singh Kandari</strong> | <a href="https://github.com/aptsalt/git-sentry" style="color: var(--cyan); text-decoration: none;">github.com/aptsalt/git-sentry</a>
+</div>
+
+</body>
+</html>

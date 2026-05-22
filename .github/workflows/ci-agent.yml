@@ -1,0 +1,258 @@
+name: git-sentry CI Agent
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+jobs:
+  ai-review:
+    name: AI Code Review (Smart)
+    runs-on: ubuntu-latest
+    if: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Get PR diff
+        id: diff
+        run: |
+          git diff origin/${{ github.base_ref }}...HEAD > /tmp/pr-diff.txt
+          echo "files_changed=$(git diff --name-only origin/${{ github.base_ref }}...HEAD | wc -l)" >> $GITHUB_OUTPUT
+
+      - name: Smart AI Review (markers-aware)
+        id: review
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const fullDiff = fs.readFileSync('/tmp/pr-diff.txt', 'utf8');
+
+            if (!fullDiff.trim()) {
+              console.log('No changes to review');
+              return;
+            }
+
+            // ── Read complexity markers from local review ──
+            let markers = null;
+            let markedFiles = [];
+            const markersPath = path.join(process.cwd(), '.git-sentry', 'markers.json');
+
+            if (fs.existsSync(markersPath)) {
+              try {
+                markers = JSON.parse(fs.readFileSync(markersPath, 'utf8'));
+                markedFiles = markers.complexFiles.map(f => f.file);
+                console.log(`Found markers: ${markers.markedFiles}/${markers.totalFiles} files marked for deep review`);
+                console.log(`Estimated tokens saved: ~${markers.estimatedTokensSaved}`);
+              } catch (e) {
+                console.log('Could not parse markers, falling back to full review');
+              }
+            } else {
+              console.log('No markers found — running full review on entire diff');
+            }
+
+            // ── Build the diff to send to Claude ──
+            let diffToReview = '';
+            let reviewMode = 'full';
+            let localContext = '';
+
+            if (markers && markedFiles.length > 0) {
+              reviewMode = 'smart';
+
+              // Extract only the diffs for marked files
+              const fileDiffs = fullDiff.split('diff --git ');
+              for (const fileDiff of fileDiffs) {
+                if (!fileDiff.trim()) continue;
+                const isMarked = markedFiles.some(f => fileDiff.includes(`b/${f}`));
+                if (isMarked) {
+                  diffToReview += 'diff --git ' + fileDiff;
+                }
+              }
+
+              // Build context from local review results
+              const localSummary = markers.complexFiles.map(f => {
+                const funcs = f.functions?.length ? ` (functions: ${f.functions.join(', ')})` : '';
+                return `- **${f.file}** (complexity: ${f.score}/10)${funcs}: ${f.reason}`;
+              }).join('\n');
+
+              const localFindingsSummary = markers.localFindings
+                .filter(f => f.severity === 'critical' || f.severity === 'warning')
+                .map(f => `- [${f.severity.toUpperCase()}] ${f.file}${f.line ? ':' + f.line : ''}: ${f.message}`)
+                .join('\n');
+
+              localContext = `
+            ## Context from Local Review (Ollama/Qwen2.5-Coder)
+
+            The developer's local AI already reviewed all ${markers.totalFiles} files.
+            Only ${markers.markedFiles} files were flagged as too complex for the local model.
+            You are reviewing ONLY those complex files to save tokens.
+
+            ### Local Agent Scores
+            ${Object.entries(markers.localScores).map(([agent, score]) => `- ${agent}: ${score}/10`).join('\n')}
+
+            ### Files Flagged for Deep Review
+            ${localSummary}
+
+            ### Local Findings (critical + warnings only)
+            ${localFindingsSummary || 'None — local review found no major issues in these files'}
+
+            ### Your Task
+            Focus your review on the complex files below. The local model flagged these because:
+            - Auth/security-critical code paths
+            - Complex async patterns or concurrency
+            - Cross-module dependencies the local model can't trace
+            - Large diffs that exceeded local context window
+            - Financial/payment code requiring extra scrutiny
+
+            Look for issues the local 14B model would miss — cross-file logic errors,
+            architectural problems, subtle security vulnerabilities, race conditions.
+            `;
+            } else {
+              // No markers — send full diff (fallback)
+              diffToReview = fullDiff;
+            }
+
+            // Truncate to stay within token limits
+            const maxDiffChars = reviewMode === 'smart' ? 20000 : 15000;
+            const truncatedDiff = diffToReview.slice(0, maxDiffChars);
+
+            // ── Call Claude API ──
+            const systemPrompt = reviewMode === 'smart'
+              ? `You are a senior code reviewer in a CI/CD pipeline using a SMART review mode.
+            A local AI (Qwen2.5-Coder 14B) already reviewed all files. You are only reviewing
+            files flagged as complex — focus your analysis on what a smaller model would miss.
+
+            Provide:
+            1. Summary of the complex changes
+            2. Critical issues the local model may have missed (cross-file logic, architectural, subtle security)
+            3. Specific suggestions with file:line references
+            4. Overall score out of 10
+
+            Format as markdown. Include a "Token Savings" section showing how many files were skipped.`
+              : `You are a senior code reviewer for a CI/CD pipeline. Review the PR diff and provide:
+            1. A summary of changes
+            2. Critical issues (security, bugs, performance)
+            3. Suggestions for improvement
+            4. An overall score out of 10
+
+            Format your response as markdown. Use tables for findings.
+            Be concise but thorough. Focus on actionable feedback.`;
+
+            const userContent = reviewMode === 'smart'
+              ? `${localContext}\n\n## Complex Files Diff\n\n\`\`\`diff\n${truncatedDiff}\n\`\`\``
+              : `Review this pull request diff:\n\n\`\`\`diff\n${truncatedDiff}\n\`\`\``;
+
+            const response = await fetch('https://api.anthropic.com/v1/messages', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-api-key': process.env.ANTHROPIC_API_KEY,
+                'anthropic-version': '2023-06-01'
+              },
+              body: JSON.stringify({
+                model: 'claude-sonnet-4-20250514',
+                max_tokens: 4096,
+                system: systemPrompt,
+                messages: [{ role: 'user', content: userContent }]
+              })
+            });
+
+            const data = await response.json();
+            const review = data.content[0]?.text || 'Review failed';
+            const tokensUsed = data.usage
+              ? `${data.usage.input_tokens + data.usage.output_tokens} tokens`
+              : 'unknown';
+
+            // ── Build PR comment ──
+            let header = '';
+            if (reviewMode === 'smart' && markers) {
+              header = `> **Smart Review Mode** — Local AI reviewed all ${markers.totalFiles} files. ` +
+                `Claude reviewed ${markers.markedFiles} complex files. ` +
+                `~${markers.estimatedTokensSaved.toLocaleString()} tokens saved. ` +
+                `Used: ${tokensUsed}\n\n`;
+            } else {
+              header = `> **Full Review Mode** — No local markers found. Reviewed entire diff. Used: ${tokensUsed}\n\n`;
+            }
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `## git-sentry AI Review\n\n${header}${review}\n\n---\n*Powered by git-sentry CI Agent + Claude Sonnet (${reviewMode} mode)*`
+            });
+
+  security-scan:
+    name: Security Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check for secrets in diff
+        run: |
+          echo "Scanning for hardcoded secrets..."
+          FOUND=0
+          for pattern in "sk-[A-Za-z0-9]{32,}" "AKIA[0-9A-Z]{16}" "ghp_[A-Za-z0-9]{36}" "-----BEGIN.*PRIVATE KEY-----"; do
+            if git diff origin/${{ github.base_ref }}...HEAD | grep -qP "$pattern"; then
+              echo "::error::Potential secret detected matching pattern: $pattern"
+              FOUND=1
+            fi
+          done
+          if [ $FOUND -eq 1 ]; then
+            echo "::error::Secrets detected in PR diff. Remove them before merging."
+            exit 1
+          fi
+          echo "No secrets detected."
+
+      - name: Dependency audit
+        run: |
+          if [ -f package-lock.json ]; then
+            npm audit --production --audit-level=high || true
+          fi
+
+  test-coverage:
+    name: Test Coverage Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm ci --if-present
+
+      - name: Run tests
+        run: |
+          if [ -f vitest.config.ts ] || [ -f vitest.config.js ]; then
+            npx vitest run --coverage --reporter=json --outputFile=coverage.json || true
+          elif [ -f jest.config.ts ] || [ -f jest.config.js ]; then
+            npx jest --coverage --json --outputFile=coverage.json || true
+          else
+            echo "No test framework detected"
+          fi
