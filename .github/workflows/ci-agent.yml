@@ -15,20 +15,22 @@ jobs:
   ai-review:
     name: AI Code Review (Smart)
     runs-on: ubuntu-latest
-    if: ${{ secrets.ANTHROPIC_API_KEY != '' }}
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        if: env.ANTHROPIC_API_KEY != ''
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        if: env.ANTHROPIC_API_KEY != ''
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "26"
 
       - name: Get PR diff
+        if: env.ANTHROPIC_API_KEY != ''
         id: diff
         run: |
           git diff origin/${{ github.base_ref }}...HEAD > /tmp/pr-diff.txt
@@ -36,7 +38,8 @@ jobs:
 
       - name: Smart AI Review (markers-aware)
         id: review
-        uses: actions/github-script@v7
+        if: env.ANTHROPIC_API_KEY != ''
+        uses: actions/github-script@v9
         with:
           script: |
             const fs = require('fs');
@@ -202,12 +205,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "26"
 
       - name: Check for secrets in diff
         run: |
@@ -237,12 +240,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "26"
 
       - name: Install dependencies
         run: npm ci --if-present
