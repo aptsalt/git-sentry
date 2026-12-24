@@ -32,7 +32,6 @@ export default function AgentsGuidePage() {
             <tr style={{ background: "var(--gray-10)" }}>
               <th className="text-left p-3 text-[11px] font-semibold uppercase tracking-wider border-b-2" style={{ borderColor: "var(--gray-100)", color: "var(--gray-70)" }}>Phase</th>
               <th className="text-left p-3 text-[11px] font-semibold uppercase tracking-wider border-b-2" style={{ borderColor: "var(--gray-100)", color: "var(--gray-70)" }}>Method</th>
-              <th className="text-left p-3 text-[11px] font-semibold uppercase tracking-wider border-b-2" style={{ borderColor: "var(--gray-100)", color: "var(--gray-70)" }}>Speed</th>
               <th className="text-left p-3 text-[11px] font-semibold uppercase tracking-wider border-b-2" style={{ borderColor: "var(--gray-100)", color: "var(--gray-70)" }}>Catches</th>
             </tr>
           </thead>
@@ -40,13 +39,11 @@ export default function AgentsGuidePage() {
             <tr>
               <td className="p-3 border-b" style={{ borderColor: "var(--gray-20)" }}><span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: "#defbe6", color: "#0e6027" }}>Phase 1</span></td>
               <td className="p-3 border-b" style={{ borderColor: "var(--gray-20)", color: "var(--gray-80)" }}>Static regex</td>
-              <td className="p-3 border-b" style={{ borderColor: "var(--gray-20)", color: "var(--gray-80)" }}>&lt;100ms</td>
               <td className="p-3 border-b" style={{ borderColor: "var(--gray-20)", color: "var(--gray-80)" }}>API keys, tokens, eval(), innerHTML, SQL concat</td>
             </tr>
             <tr>
               <td className="p-3 border-b" style={{ borderColor: "var(--gray-20)" }}><span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: "#d0e2ff", color: "var(--blue-70)" }}>Phase 2</span></td>
               <td className="p-3 border-b" style={{ borderColor: "var(--gray-20)", color: "var(--gray-80)" }}>LLM analysis</td>
-              <td className="p-3 border-b" style={{ borderColor: "var(--gray-20)", color: "var(--gray-80)" }}>2-4s</td>
               <td className="p-3 border-b" style={{ borderColor: "var(--gray-20)", color: "var(--gray-80)" }}>Auth gaps, SSRF, business logic, context-dependent vulns</td>
             </tr>
           </tbody>

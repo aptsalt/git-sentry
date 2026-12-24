@@ -2,7 +2,7 @@
 
 ## Elevator Pitch (30 seconds)
 
-"I built git-sentry, a two-layer AI code review system. Locally, it uses Ollama on my RTX 4090 to run 4 specialized agents that review code on every git add and git push — zero cost, zero latency, fully private. In CI, GitHub Actions triggers Claude for deep PR analysis. It has a real-time web dashboard showing agent progress via WebSocket. The local layer catches 80% of issues before code ever leaves the machine."
+"I built git-sentry, a two-layer AI code review system. Locally, it uses Ollama on my RTX 4090 to run 4 specialized agents that review code on `git-sentry add` and `git-sentry push` — no API fees, and the code stays on the machine. In CI, GitHub Actions triggers Claude for deep PR analysis. It has a real-time web dashboard showing agent progress via WebSocket. The local layer reviews code before it leaves the machine."
 
 ## Common Interview Questions & Answers
 
@@ -15,7 +15,7 @@
 3. Test Gap Analyzer — identifies untested code paths
 4. Deploy Gatekeeper — aggregates scores and blocks bad pushes
 
-What makes it interesting architecturally is the two-layer design. Local review via Ollama is free and private — code never leaves the machine. The CI layer via Claude API does deeper analysis with full repo context. Both layers report to the same SQLite store and web dashboard."
+What makes it interesting architecturally is the two-layer design. Local review via Ollama is free and private — code never leaves the machine. The CI layer sends the pull request diff to the Claude API and posts the review as a PR comment. Local reviews are stored in SQLite and shown on the web dashboard."
 
 ### "How does the agent orchestration work?"
 
@@ -31,17 +31,17 @@ What makes it interesting architecturally is the two-layer design. Local review 
 ### "Why local LLM instead of just using Claude API?"
 
 Three reasons:
-1. **Speed** — Ollama on RTX 4090 gives sub-second responses. API calls add 2-5 seconds.
+1. **Speed** — no network round trip (I have not benchmarked it against the API).
 2. **Cost** — Local inference is $0. With 50+ reviews/day, API costs add up.
 3. **Privacy** — Code never leaves the machine. Sensitive repos stay private.
 
-The cloud layer is reserved for PR review where the latency and cost are acceptable, and you get the benefit of a more powerful model with full repo context."
+The cloud layer is reserved for PR review where the latency and cost are acceptable, and you get the benefit of a more powerful model."
 
 ### "How do you handle the non-deterministic nature of LLM output?"
 
 "Two strategies:
 1. **Structured prompts** — I force the model to output in a parseable format: `SEVERITY|filepath:line|description|suggestion`. The parseFindings regex extracts structured data.
-2. **Graceful degradation** — If the LLM returns unparseable output, the agent returns zero findings rather than crashing. The Security Scanner's Phase 1 (static regex) runs regardless."
+2. **Graceful degradation** — If the LLM returns unparseable output, the agent returns zero findings rather than crashing. The Security Scanner's Phase 1 (static regex) findings are kept either way."
 
 ### "What about the real-time dashboard?"
 
@@ -64,7 +64,7 @@ The cloud layer is reserved for PR review where the latency and cost are accepta
 - **SQLite with WAL mode** for concurrent read/write
 - **Monorepo with npm workspaces** — shared types between CLI and dashboard
 - **TypeScript strict mode** throughout
-- **Graceful degradation** — works without Ollama, works without dashboard
+- **Graceful degradation** — without Ollama, add and push still work but nothing is reviewed; works without the dashboard
 
 ## Architecture Decisions to Discuss
 
@@ -77,10 +77,3 @@ The cloud layer is reserved for PR review where the latency and cost are accepta
 | Structured output vs JSON | Simpler to parse, more reliable from small models |
 | npm workspaces vs turborepo | Simpler for 2-package monorepo |
 | Commander vs custom CLI | Battle-tested, handles edge cases |
-
-## Metrics to Mention
-
-- "Reviews complete in 3-8 seconds locally on RTX 4090"
-- "Security Scanner's static phase runs in <100ms"
-- "Dashboard updates in real-time with <50ms latency via WebSocket"
-- "SQLite with WAL mode handles concurrent reads during write"

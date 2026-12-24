@@ -72,7 +72,7 @@
 }</pre>
 
 <div class="callout">
-<strong>Why Promise.all() and not sequential?</strong> Each agent is independent — they don't share state or depend on each other's output. Parallel execution cuts total time from ~12s to ~4s on a 3-file diff.
+<strong>Why Promise.all() and not sequential?</strong> Each agent is independent — they don't share state or depend on each other's output. Running them in parallel avoids waiting on one before starting the next.
 </div>
 
 <h2>2. LLM Integration: Structured Prompts</h2>
@@ -105,9 +105,9 @@ Do NOT output anything else.
 <p>The Security Scanner is the most architecturally interesting agent because it uses <strong>two phases</strong>:</p>
 
 <table>
-<tr><th>Phase</th><th>Method</th><th>Speed</th><th>What it catches</th></tr>
-<tr><td><span class="tag tag-green">Phase 1</span></td><td>Static regex</td><td>&lt;100ms</td><td>API keys, tokens, private keys, eval(), innerHTML, SQL concat</td></tr>
-<tr><td><span class="tag tag-cyan">Phase 2</span></td><td>LLM analysis</td><td>2-4s</td><td>Auth gaps, SSRF, business logic vulns, context-dependent issues</td></tr>
+<tr><th>Phase</th><th>Method</th><th>What it catches</th></tr>
+<tr><td><span class="tag tag-green">Phase 1</span></td><td>Static regex</td><td>API keys, tokens, private keys, eval(), innerHTML, SQL concat</td></tr>
+<tr><td><span class="tag tag-cyan">Phase 2</span></td><td>LLM analysis</td><td>Auth gaps, SSRF, business logic vulns, context-dependent issues</td></tr>
 </table>
 
 <pre><span style="color: var(--green);">// Phase 1: runs WITHOUT LLM (instant, deterministic)</span>
@@ -213,7 +213,7 @@ ws.onmessage = (event) => {
 
 <table>
 <tr><th>Decision</th><th>Chosen</th><th>Alternative</th><th>Reasoning</th></tr>
-<tr><td>Agent execution</td><td>Parallel (Promise.all)</td><td>Sequential</td><td>3x faster, agents are independent</td></tr>
+<tr><td>Agent execution</td><td>Parallel (Promise.all)</td><td>Sequential</td><td>Agents are independent</td></tr>
 <tr><td>LLM output</td><td>Structured text (pipe-delimited)</td><td>JSON</td><td>Small models produce more reliable delimited text than JSON</td></tr>
 <tr><td>Local LLM</td><td>Ollama</td><td>llama.cpp, vLLM</td><td>Simplest setup, cross-platform, model management built-in</td></tr>
 <tr><td>Storage</td><td>SQLite</td><td>PostgreSQL, file-based</td><td>Zero config, SQL queries, WAL for concurrency</td></tr>

@@ -21,7 +21,7 @@ export default function CICDGuidePage() {
 
       <Section title="The 3 CI Jobs">
         <Job title="Job 1: AI Review (Claude Sonnet)" color="var(--purple-60)">
-          Sends PR diff to Claude API. Posts review as a PR comment with findings, suggestions, and score. In Smart Mode, only complex files are sent.
+          Sends PR diff to Claude API. Posts review as a PR comment with findings, suggestions, and score. In Smart Mode, a rule-based classifier run by the job selects the files to send; if it selects none, the whole diff is sent.
         </Job>
         <Job title="Job 2: Security Scan" color="var(--red-60)">
           Regex patterns for API keys (OpenAI, AWS, GitHub tokens, private keys). Plus npm audit for dependency vulnerabilities. Fails on any match.
@@ -47,7 +47,7 @@ git-sentry push && gh pr create`}
       <div className="border-l-[3px] p-4" style={{ borderColor: "var(--blue-60)", background: "#edf5ff" }}>
         <div className="text-sm font-semibold mb-1" style={{ color: "var(--gray-100)" }}>No API key? No problem.</div>
         <div className="text-xs" style={{ color: "var(--gray-70)" }}>
-          The AI Review job has <code className="px-1" style={{ background: "var(--gray-10)" }}>if: secrets.ANTHROPIC_API_KEY != {"''"}</code>. If no key is set, it silently skips. Security Scan and Test Coverage still run.
+          The AI Review job has <code className="px-1" style={{ background: "var(--gray-10)" }}>if: env.ANTHROPIC_API_KEY != {"''"}</code>. If no key is set, it silently skips. Security Scan and Test Coverage still run.
         </div>
       </div>
     </div>

@@ -29,7 +29,7 @@ Three LLM agents (code review, security, test gaps) and a rule-based gatekeeper.
 ### Demo Playbook — In-App Interview Guide
 ![Demo Playbook](docs/screenshots/demo-playbook.png)
 
-The screenshots show seeded example data. The savings and cost figures visible in them are fixed text in the UI, not measurements.
+The screenshots show seeded example data. They predate the current UI: the savings, cost and catch-rate figures visible in them were never measured and have since been removed.
 
 ---
 
@@ -48,11 +48,12 @@ git-sentry push
   results  -> SQLite ~/.git-sentry/reviews.db
 
 GitHub Actions (pull request)
-  markers.json in the checkout?  yes -> send only the marked files' diffs to Claude
-                                 no  -> send the whole diff (cut at 15,000 characters)
+  rule-based classifier (no model) scores the changed files
+  any file scoring 3 or more?  yes -> send only those files' diffs to Claude (cut at 20,000 characters)
+                               no  -> send the whole diff (cut at 15,000 characters)
 ```
 
-**Limit of the CI filtering:** `markers.json` is written after the commit, on your machine, and this repo's `.gitignore` excludes `.git-sentry/`. CI only sees it if you commit it yourself, so by default every pull request gets the full-diff review. No token or cost saving has been measured.
+In the first case, the files left out are not reviewed by any model in CI. CI computes the selection itself, so nothing needs to be committed; the `markers.json` that `git-sentry push` writes locally is only a preview. A repository that copies only `ci-agent.yml` fetches the classifier from this repo during the job. No token or cost saving has been measured.
 
 ## The 4 Agents
 
@@ -115,12 +116,12 @@ git-sentry push
 | `git-sentry add <files>` | Stage files + run Code Reviewer and Security Scanner |
 | `git-sentry push [args]` | Run all 4 agents, push only if passed |
 | `git-sentry push --force` | Bypass AI review and push directly |
-| `git-sentry install` | Install git hooks (see the note below) |
+| `git-sentry install` | Install git hooks (pre-push blocks a failing push; the commit hook only reports) |
 | `git-sentry uninstall` | Remove hooks (restores backups) |
 | `git-sentry status` | Show Ollama status, config, recent review stats |
 | `git-sentry dashboard` | Open the dashboard URL (the dashboard must already be running) |
 
-The installed hooks call `npx @git-sentry/cli`, a package that is not published to npm. Unless npx can resolve it on your machine, the pre-push hook fails and blocks the push (`git push --no-verify` skips it).
+The hooks run the copy of the CLI that installed them (the Node and script paths are written into each hook). If you move or delete that copy, run `git-sentry install` again.
 
 ### Example output
 
@@ -274,7 +275,7 @@ The `parseFindings()` method extracts these with regex — no JSON parsing, no h
 
 ## License
 
-MIT
+[MIT](LICENSE)
 
 ## Author
 

@@ -72,9 +72,9 @@ Phase 2 runs the **LLM for context-dependent analysis**:
 - Insecure deserialization
 
 **Why dual-phase?**
-- Phase 1 catches 60-70% of issues instantly
+- Phase 1 flags known patterns without the model
 - Phase 2 catches subtle, context-dependent issues
-- If Ollama is down, Phase 1 still protects you
+- If Ollama is down, the CLI skips the whole review, Phase 1 included
 
 ## Test Gap Analyzer Agent
 

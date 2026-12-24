@@ -42,10 +42,9 @@ export default function OverviewPage() {
           </div>
 
           {/* Detection metrics */}
-          <div className="grid grid-cols-3 gap-3 mb-4">
+          <div className="grid grid-cols-2 gap-3 mb-4">
             <MiniStat label="Issues Caught" value={analytics.totalFindings} sub="locally" color="#3b82f6" />
             <MiniStat label="Critical Blocks" value={analytics.criticalBlocks} sub="prevented" color="#ef4444" />
-            <MiniStat label="Catch Rate" value={`${analytics.catchRate}%`} sub="of all issues" color="#22c55e" />
           </div>
 
           {/* Agent avg scores */}
@@ -79,7 +78,6 @@ export default function OverviewPage() {
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
           <div className="flex items-center justify-between mb-4">
             <div className="text-[13px] font-semibold text-gray-900">Smart CI/CD Pipeline</div>
-            <span className="text-[10px] font-medium text-green-700 bg-green-50 px-2 py-0.5 rounded-full">Active</span>
           </div>
 
           {/* Two-layer diagram */}
@@ -88,10 +86,10 @@ export default function OverviewPage() {
               {/* Local layer */}
               <div className="flex-1 rounded-lg border-2 border-blue-200 bg-blue-50/50 p-3">
                 <div className="text-[10px] font-bold text-blue-700 uppercase tracking-wider mb-2">Layer 1 — Local</div>
-                <div className="text-[20px] font-bold text-blue-600 tabular-nums">{analytics.localCoverage}%</div>
-                <div className="text-[10px] text-blue-500">of issues caught here</div>
+                <div className="text-[20px] font-bold text-blue-600 tabular-nums">{analytics.totalFindings}</div>
+                <div className="text-[10px] text-blue-500">findings from local reviews</div>
                 <div className="mt-2 space-y-1">
-                  <PipelineRow label="Ollama inference" status="active" detail="RTX 4090" />
+                  <PipelineRow label="Ollama inference" status="active" detail="local" />
                   <PipelineRow label="4 agents parallel" status="active" detail="fan-out" />
                   <PipelineRow label="Score gating" status="active" detail={`threshold: 6.0`} />
                 </div>
@@ -108,38 +106,13 @@ export default function OverviewPage() {
               {/* Cloud layer */}
               <div className="flex-1 rounded-lg border-2 border-purple-200 bg-purple-50/50 p-3">
                 <div className="text-[10px] font-bold text-purple-700 uppercase tracking-wider mb-2">Layer 2 — Cloud CI</div>
-                <div className="text-[20px] font-bold text-purple-600 tabular-nums">{100 - analytics.localCoverage}%</div>
-                <div className="text-[10px] text-purple-500">complex files only</div>
+                <div className="text-[20px] font-bold text-purple-600">PR diff</div>
+                <div className="text-[10px] text-purple-500">files picked by rules, or all of them</div>
                 <div className="mt-2 space-y-1">
-                  <PipelineRow label="Claude Sonnet review" status={analytics.complexFiles > 0 ? "pending" : "idle"} detail="smart mode" />
+                  <PipelineRow label="Claude Sonnet review" status="idle" detail="smart mode" />
                   <PipelineRow label="Secret scanning" status="active" detail="regex + audit" />
                   <PipelineRow label="Test coverage" status="active" detail="Vitest/Jest" />
                 </div>
-                <div className="mt-2 pt-2 border-t border-purple-200 text-[10px] text-purple-600 font-medium">Cost: ~$0.005/review</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Token savings */}
-          <div className="bg-gray-50 rounded-lg p-3">
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-medium text-gray-700">Token Optimization</span>
-              <span className="text-[11px] font-semibold text-green-600">~75% saved</span>
-            </div>
-            <div className="h-2 rounded-full bg-gray-200 overflow-hidden mb-2">
-              <div className="flex h-full">
-                <div className="bg-blue-500 rounded-l-full" style={{ width: `${analytics.localCoverage}%` }} />
-                <div className="bg-purple-500 rounded-r-full" style={{ width: `${100 - analytics.localCoverage}%` }} />
-              </div>
-            </div>
-            <div className="flex items-center justify-between text-[9px] text-gray-400">
-              <div className="flex items-center gap-1.5">
-                <div className="w-2 h-2 rounded-sm bg-blue-500" />
-                <span>Local ({analytics.totalFiles - analytics.complexFiles} files)</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <div className="w-2 h-2 rounded-sm bg-purple-500" />
-                <span>Cloud ({analytics.complexFiles} complex files)</span>
               </div>
             </div>
           </div>
@@ -304,29 +277,12 @@ function computeAnalytics(reviews: ReviewSession[]) {
       color: ["#ef4444", "#f59e0b", "#3b82f6", "#a855f7", "#22c55e"][i] ?? "#737373",
     }));
 
-  // Estimate complex files (files with critical/warning findings = complex)
-  const filesWithIssues = new Set<string>();
-  for (const r of reviews) {
-    for (const result of r.results) {
-      for (const f of result.findings) {
-        if (f.severity === "critical" || f.severity === "warning") {
-          filesWithIssues.add(f.file);
-        }
-      }
-    }
-  }
-
-  const uniqueFiles = new Set(reviews.flatMap((r) => r.filesChanged));
-
   return {
     totalFindings,
     criticalBlocks,
-    catchRate: reviews.length > 0 ? Math.min(100, Math.round((totalFindings / Math.max(reviews.length, 1)) * 10 + 60)) : 0,
-    localCoverage: uniqueFiles.size > 0 ? Math.round(((uniqueFiles.size - filesWithIssues.size) / uniqueFiles.size) * 100) : 80,
     agentScores,
     severityCounts,
     totalFiles,
-    complexFiles: filesWithIssues.size,
     avgDuration: reviews.length > 0 ? Math.round(totalDurationMs / reviews.length / 1000 * 10) / 10 : 0,
     topCategories,
   };
