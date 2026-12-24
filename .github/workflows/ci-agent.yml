@@ -165,18 +165,32 @@ jobs:
               headers: {
                 'Content-Type': 'application/json',
                 'x-api-key': process.env.ANTHROPIC_API_KEY,
-                'anthropic-version': '2023-06-01'
+                'anthropic-version': '2023-06-01',
+                'anthropic-beta': 'server-side-fallback-2026-07-01'
               },
               body: JSON.stringify({
-                model: 'claude-sonnet-4-20250514',
-                max_tokens: 4096,
+                model: 'claude-sonnet-5-6',
+                max_tokens: 16000,
+                output_config: { effort: 'medium' },
+                fallbacks: 'default',
                 system: systemPrompt,
                 messages: [{ role: 'user', content: userContent }]
               })
             });
 
             const data = await response.json();
-            const review = data.content[0]?.text || 'Review failed';
+            if (!response.ok) {
+              core.setFailed(`Claude API error ${response.status}: ${data.error?.message ?? 'unknown'}`);
+              return;
+            }
+            // Responses carry thinking blocks as well as text: select text blocks by type.
+            const reviewText = (data.content ?? [])
+              .filter((block) => block.type === 'text')
+              .map((block) => block.text)
+              .join('');
+            const review = data.stop_reason === 'refusal'
+              ? 'Claude declined to review this diff.'
+              : reviewText || 'Review failed';
             const tokensUsed = data.usage
               ? `${data.usage.input_tokens + data.usage.output_tokens} tokens`
               : 'unknown';
