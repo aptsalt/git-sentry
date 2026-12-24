@@ -22,6 +22,14 @@ export class GitHelper {
     return branch.trim();
   }
 
+  async getDiffSince(base: string): Promise<string> {
+    return this.git.diff([`${base}...HEAD`]);
+  }
+
+  async getHeadCommit(): Promise<string> {
+    return (await this.git.revparse(["HEAD"])).trim();
+  }
+
   async getStagedDiff(): Promise<string> {
     return this.git.diff(["--cached"]);
   }
