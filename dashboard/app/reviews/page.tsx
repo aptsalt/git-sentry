@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ReviewDetail } from "@/components/review-detail";
 import { useReviews } from "@/lib/use-data";
+import type { ReviewSession } from "@/lib/types";
 
 export default function ReviewsPage() {
   const { reviews, loading } = useReviews();
@@ -60,7 +61,7 @@ export default function ReviewsPage() {
   );
 }
 
-function groupByDate(reviews: Array<{ timestamp: string;[key: string]: unknown }>) {
+function groupByDate(reviews: ReviewSession[]) {
   const groups: Record<string, typeof reviews> = {};
   const now = new Date();
 
