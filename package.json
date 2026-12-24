@@ -2,7 +2,7 @@
   "name": "git-sentry",
   "version": "1.0.0",
   "private": true,
-  "description": "AI-powered git guardian — local LLM code review on every add/push + cloud CI agents",
+  "description": "AI-powered git guardian \u2014 local LLM code review on every add/push + cloud CI agents",
   "workspaces": [
     "cli",
     "dashboard"
@@ -12,7 +12,9 @@
     "dev:dashboard": "npm run dev --workspace=dashboard",
     "build": "npm run build --workspace=cli && npm run build --workspace=dashboard",
     "build:cli": "npm run build --workspace=cli",
-    "build:dashboard": "npm run build --workspace=dashboard"
+    "build:dashboard": "npm run build --workspace=dashboard",
+    "typecheck": "tsc -p cli/tsconfig.test.json && tsc --noEmit -p dashboard",
+    "test": "npm run test --workspace=cli"
   },
   "repository": {
     "type": "git",
@@ -29,5 +31,11 @@
     "cicd",
     "devops",
     "security"
-  ]
+  ],
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
 }
