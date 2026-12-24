@@ -44,9 +44,9 @@ EOF`}</Code>
           <Tag color="red">SQL injection</Tag>
           <Tag color="red">Hardcoded API key</Tag>
           <Tag color="red">XSS via innerHTML</Tag>
-          <Tag color="amber">Score: 0.7/10 BLOCK</Tag>
+          <Tag color="amber">Low score (reported, nothing is blocked)</Tag>
         </div>
-        <Quote>Three critical findings in 5 seconds. Zero cost -- Ollama runs on my RTX 4090. The code never left my machine.</Quote>
+        <Quote>Critical findings show up before anything is committed. No API fees -- Ollama runs on my RTX 4090. The code never left my machine.</Quote>
       </Act>
 
       {/* Act 3 */}
@@ -72,18 +72,18 @@ git-sentry push`}</Code>
       {/* Act 5 */}
       <Act n={5} title="Smart Token Optimization" time="2 min" color="amber">
         <p className="text-sm text-gray-500 mb-2">Open the Smart CI page in the dashboard.</p>
-        <Quote>The local model is 14B params -- good but not perfect. When we push, a Complexity Analyzer scores each file. Auth code, payment logic, crypto get flagged in markers.json. In CI, Claude only reviews those complex files. Simple utilities? Already covered locally. This cuts API costs by 75%.</Quote>
+        <Quote>The local model is 14B params -- good but not perfect. In CI, a rule-based Complexity Analyzer scores each changed file. Auth code, payment logic and crypto get flagged, and Claude reviews only those files, or the whole diff if none are flagged. I have not measured what this saves.</Quote>
       </Act>
 
       {/* Act 6 */}
       <Act n={6} title="CI/CD Pipeline" time="1 min" color="blue">
         <p className="text-sm text-gray-500 mb-2">Open CI/CD page.</p>
-        <Quote>Three parallel GitHub Actions jobs: Claude deep review, secret scanning, test coverage. The AI review runs in smart mode -- only complex files, with local context passed to Claude.</Quote>
+        <Quote>Three parallel GitHub Actions jobs: Claude deep review, secret scanning, test coverage. The AI review runs in smart mode -- only the files the classifier selected.</Quote>
       </Act>
 
       {/* Act 7 */}
       <Act n={7} title="Close" time="30s" color="gray">
-        <Quote>Two layers: local catches 80% for free, cloud catches the remaining 20% on complex code. Four specialized agents, real-time dashboard, smart token routing. TypeScript, Ollama, Next.js, GitHub Actions, Claude API.</Quote>
+        <Quote>Two layers: a local review with no API fees, then a cloud review of the pull request. Four specialized agents, real-time dashboard, smart token routing. TypeScript, Ollama, Next.js, GitHub Actions, Claude API.</Quote>
       </Act>
 
       {/* FAQ */}
@@ -92,10 +92,10 @@ git-sentry push`}</Code>
         <div className="space-y-3">
           <FAQ q="How does scoring work?" a="Each agent starts at 10. -2/critical, -1/warning, -0.3/info. Zero-tolerance: 1 critical = blocked regardless of score." />
           <FAQ q="How do agents communicate?" a="They don't. Fan-out/fan-in. Orchestrator runs them in parallel with Promise.all, Gatekeeper aggregates. Independent failure." />
-          <FAQ q="What if Ollama is down?" a="Graceful degradation. Files stage/push normally. Security Scanner Phase 1 (regex) still runs without LLM." />
+          <FAQ q="What if Ollama is down?" a="Graceful degradation. Files stage and push normally, without any review." />
           <FAQ q="How would you scale this?" a="Replace SQLite with Supabase. Shared config via .git-sentry.yml. GitHub App for auto-install. Team analytics." />
           <FAQ q="Why not just use Copilot?" a="Different layer. Copilot is a coding assistant. git-sentry is a review gate that blocks bad pushes and integrates into CI/CD." />
-          <FAQ q="Cost at scale?" a="Local: $0. Smart CI: ~$0.005/review. 50 PRs/day = $7.50/month vs $30/month full mode." />
+          <FAQ q="Cost at scale?" a="Local: no API fees. CI cost depends on diff size and Claude pricing; I have not measured it." />
           <FAQ q="Show me the code" a="Open cli/src/orchestrator.ts -- the Promise.all fan-out. Open cli/src/agents/security.ts -- dual-phase detection." />
           <FAQ q="False positives?" a="Score threshold is configurable (default 6). --force bypasses. Dual-phase reduces FPs vs pure LLM." />
         </div>

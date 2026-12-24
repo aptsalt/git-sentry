@@ -280,7 +280,7 @@ export class SentryOrchestrator {
       );
     }
 
-    // Generate complexity markers for CI — only complex files get Sonnet tokens
+    // Preview which files CI would send to Claude (CI computes this again from the PR diff)
     if (gate.passed) {
       this.generateMarkers(diffFiles, results, branch);
     }
@@ -301,7 +301,7 @@ export class SentryOrchestrator {
       if (markers.complexFiles.length === 0) {
         console.log(
           chalk.green(
-            `\n  CI optimization: All ${markers.totalFiles} files handled locally. Sonnet tokens: 0`
+            `\n  CI preview: no file stands out, so CI would send the whole diff to Claude`
           )
         );
         return;
@@ -323,15 +323,9 @@ export class SentryOrchestrator {
       console.log(chalk.cyan("\n  CI Complexity Markers:"));
       console.log(
         chalk.gray(
-          `    ${markers.totalFiles} total files | ${markers.markedFiles} marked for Sonnet | ${markers.totalFiles - markers.markedFiles} skip`
+          `    ${markers.totalFiles} total files | ${markers.markedFiles} CI would send to Claude`
         )
       );
-      console.log(
-        chalk.green(
-          `    ~${markers.estimatedTokensSaved.toLocaleString()} tokens saved`
-        )
-      );
-
       for (const cf of markers.complexFiles) {
         const funcs = cf.functions?.length
           ? ` [${cf.functions.join(", ")}]`

@@ -786,13 +786,13 @@ git-sentry hooks installed successfully!
   <div class="step-num">4</div>
   <div class="step-content">
     <div class="step-title">Review the AI comment</div>
-    <div class="step-desc">Within 30-60 seconds, Claude posts a detailed review as a PR comment.</div>
+    <div class="step-desc">Claude posts a detailed review as a PR comment.</div>
   </div>
 </div>
 
 <div class="callout callout-warn">
   <div class="callout-title">No API key? No problem.</div>
-  <div class="callout-text">The AI Review job has <code>if: secrets.ANTHROPIC_API_KEY != ''</code>. If no key is set, it silently skips. Security Scan and Test Coverage still run.</div>
+  <div class="callout-text">The AI Review job has <code>if: env.ANTHROPIC_API_KEY != ''</code>. If no key is set, it silently skips. Security Scan and Test Coverage still run.</div>
 </div>
 
 <h2 id="cicd-flow">End-to-End Flow</h2>
@@ -810,8 +810,8 @@ git-sentry hooks installed successfully!
   <div class="step" style="border-left-color: var(--blue-60);">
     <div class="step-num">2</div>
     <div class="step-content">
-      <div class="step-title">git-sentry add (Local -- 2 agents, ~5s)</div>
-      <div class="step-desc">Stage files. Code Reviewer + Security Scanner give instant feedback. Fix critical issues before committing. <strong>Cost: $0</strong></div>
+      <div class="step-title">git-sentry add (Local -- 2 agents)</div>
+      <div class="step-desc">Stage files. Code Reviewer + Security Scanner give instant feedback. Fix critical issues before committing. <strong>No API fees</strong>. Reports only; blocks nothing.</div>
     </div>
   </div>
   <div class="step" style="border-left-color: var(--gray-30);">
@@ -824,15 +824,15 @@ git-sentry hooks installed successfully!
   <div class="step" style="border-left-color: var(--purple-60);">
     <div class="step-num" style="background: var(--purple-60);">4</div>
     <div class="step-content">
-      <div class="step-title">git-sentry push (Local -- 4 agents, ~15s)</div>
-      <div class="step-desc">Full review: Code Reviewer + Security Scanner + Test Gap Analyzer + Deploy Gatekeeper. Blocks push if score < 6 or any critical. <strong>Cost: $0</strong></div>
+      <div class="step-title">git-sentry push (Local -- 4 agents)</div>
+      <div class="step-desc">Full review: Code Reviewer + Security Scanner + Test Gap Analyzer + Deploy Gatekeeper. Blocks push if score < 6 or any critical. <strong>No API fees</strong></div>
     </div>
   </div>
   <div class="step" style="border-left-color: var(--green-50);">
     <div class="step-num" style="background: var(--green-50);">5</div>
     <div class="step-content">
-      <div class="step-title">Open PR / GitHub Actions (Cloud -- Claude API, ~45s)</div>
-      <div class="step-desc">3 CI jobs run in parallel: AI deep review (posts PR comment), secret scan, test coverage. Human reviews the AI feedback. <strong>Cost: ~$0.02/review</strong></div>
+      <div class="step-title">Open PR / GitHub Actions (Cloud -- Claude API)</div>
+      <div class="step-desc">3 CI jobs run in parallel: AI deep review (posts PR comment), secret scan, test coverage. Human reviews the AI feedback.</div>
     </div>
   </div>
   <div class="step" style="border-left-color: var(--green-50);">
@@ -848,13 +848,13 @@ git-sentry hooks installed successfully!
 
 <h2 id="smart-ci">Smart Token Optimization</h2>
 
-<p>Instead of sending your entire PR diff to Claude Sonnet (expensive), git-sentry <strong>only sends files the local model flagged as complex</strong>. Simple utility files, config changes, and straightforward code get reviewed locally for free.</p>
+<p>In CI, a rule-based classifier (no model) scores each changed file and <strong>only the flagged files are sent to Claude Sonnet</strong>. The other files are not reviewed by a model in CI. If no file is flagged, the whole diff is sent. No saving has been measured.</p>
 
 <div class="cicd-diagram">
   <div class="cicd-row">
-    <div class="cicd-label">Local Push</div>
+    <div class="cicd-label">Pull request</div>
     <div class="cicd-boxes">
-      <div class="cicd-box">22 files reviewed by Ollama</div>
+      <div class="cicd-box">CI takes the PR diff</div>
       <div class="cicd-box highlight">Complexity Analyzer runs</div>
     </div>
   </div>
@@ -862,23 +862,23 @@ git-sentry hooks installed successfully!
   <div class="cicd-row">
     <div class="cicd-label">markers.json</div>
     <div class="cicd-boxes">
-      <div class="cicd-box" style="border-color: var(--red-60); color: var(--red-60);">3 complex files flagged</div>
-      <div class="cicd-box" style="border-color: var(--green-50); color: var(--green-50);">19 simple files skipped</div>
+      <div class="cicd-box" style="border-color: var(--red-60); color: var(--red-60);">Files scoring 3 or more</div>
+      <div class="cicd-box" style="border-color: var(--green-50); color: var(--green-50);">Other files left out</div>
     </div>
   </div>
   <div class="cicd-down">|</div>
   <div class="cicd-row">
     <div class="cicd-label">CI (Claude)</div>
     <div class="cicd-boxes">
-      <div class="cicd-box highlight">Reviews only 3 complex files</div>
-      <div class="cicd-box" style="border-color: var(--green-50); color: var(--green-50);">~4,200 tokens saved</div>
+      <div class="cicd-box highlight">Reviews the flagged files</div>
+      <div class="cicd-box" style="border-color: var(--green-50); color: var(--green-50);">Whole diff if none are flagged</div>
     </div>
   </div>
 </div>
 
 <h3>How the Complexity Analyzer Works</h3>
 
-<p>After the local push review passes, the Complexity Analyzer scores every file on a 0-10 scale. Files scoring <strong>3 or above</strong> are marked for Sonnet review in CI.</p>
+<p>The Complexity Analyzer scores every changed file on a 0-10 scale. Files scoring <strong>3 or above</strong> are marked for Sonnet review. CI runs it on the pull request diff; <code>git-sentry push</code> also runs it locally as a preview. The two signals about local findings apply only to the local preview.</p>
 
 <table>
   <thead><tr><th>Signal</th><th>Weight</th><th>Why it needs deep review</th></tr></thead>
@@ -902,26 +902,22 @@ git-sentry hooks installed successfully!
 
 <div class="card-grid">
   <div class="card">
-    <div class="card-title">Smart Mode (with markers)</div>
+    <div class="card-title">Smart Mode (files flagged)</div>
     <div class="card-desc">
-      Local AI reviewed all 22 files. Claude reviews only 3 complex files. ~4,200 tokens saved.
-      <br><br>
-      Claude gets <strong>local context</strong>: agent scores, findings, and complexity reasons. This helps it focus on what the local model missed.
+      Claude reviews only the flagged files, and is told why each was flagged.
     </div>
-    <div class="card-tag"><span class="tag tag-green">~$0.005/review</span></div>
   </div>
   <div class="card">
-    <div class="card-title">Full Mode (no markers)</div>
+    <div class="card-title">Full Mode (none flagged)</div>
     <div class="card-desc">
-      No markers.json found (developer didn't use git-sentry locally). Claude reviews the entire PR diff. Falls back to standard behavior.
+      Claude reviews the entire PR diff (cut at 15,000 characters).
     </div>
-    <div class="card-tag"><span class="tag tag-yellow">~$0.02/review</span></div>
   </div>
 </div>
 
 <h3>The markers.json File</h3>
 
-<pre><span class="comment">// .git-sentry/markers.json (auto-generated on push PASS)</span>
+<pre><span class="comment">// .git-sentry/markers.json (example; CI generates it, so it is not committed)</span>
 {
   <span class="str">"timestamp"</span>: <span class="str">"2026-05-21T18:30:00Z"</span>,
   <span class="str">"branch"</span>: <span class="str">"feat/payments"</span>,
@@ -942,29 +938,18 @@ git-sentry hooks installed successfully!
       <span class="str">"reason"</span>: <span class="str">"financial code, cryptographic code, resilience pattern"</span>,
       <span class="str">"functions"</span>: [<span class="str">"processPayment"</span>, <span class="str">"refundWithRetry"</span>]
     }
-  ],
-  <span class="str">"localScores"</span>: {
-    <span class="str">"Code Reviewer"</span>: <span class="highlight">7.5</span>,
-    <span class="str">"Security Scanner"</span>: <span class="highlight">8.0</span>,
-    <span class="str">"Test Gap Analyzer"</span>: <span class="highlight">6.0</span>
-  }
+  ]
 }</pre>
-
-<div class="callout callout-info">
-  <div class="callout-title">Cost comparison at scale</div>
-  <div class="callout-text">A team doing 50 PRs/day: Full mode costs ~$1/day ($30/month). Smart mode costs ~$0.25/day ($7.50/month). That's a <strong>75% reduction</strong> in API costs with no loss in review quality for complex code.</div>
-</div>
 
 <h3>Terminal Output</h3>
 
-<p>After a successful push, you'll see the markers summary:</p>
+<p>After a successful push, you'll see a preview of what CI would select:</p>
 
 <pre><span class="success">AI review passed. Pushing...</span>
 
 <span class="cmd">  CI Complexity Markers:</span>
-<span class="output">    22 total files | 3 marked for Sonnet | 19 skip
-</span><span class="success">    ~4,200 tokens saved</span>
-<span class="highlight">    -> src/auth/login.ts (8/10) [authenticateUser, refreshToken]</span>
+<span class="output">    22 total files | 3 CI would send to Claude
+</span><span class="highlight">    -> src/auth/login.ts (8/10) [authenticateUser, refreshToken]</span>
 <span class="output">       auth-critical code, database operation, large diff</span>
 <span class="highlight">    -> src/payments/stripe.ts (7/10) [processPayment, refundWithRetry]</span>
 <span class="output">       financial code, cryptographic code, resilience pattern</span>

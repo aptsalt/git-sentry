@@ -146,4 +146,4 @@ The dashboard connects via `useWebSocket()` hook and renders live progress bars.
 - **API keys** for Claude stored in environment variables, never committed
 - **SQLite** stored in user home directory, not in repo
 - **Git hooks** back up existing hooks before installing
-- **Static scanning** runs without LLM — catches secrets even if Ollama is down
+- **Static scanning** is regex-based, but it runs only as part of a review: if Ollama is down, nothing is scanned

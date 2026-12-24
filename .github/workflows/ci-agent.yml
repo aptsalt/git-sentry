@@ -36,6 +36,21 @@ jobs:
           git diff origin/${{ github.base_ref }}...HEAD > /tmp/pr-diff.txt
           echo "files_changed=$(git diff --name-only origin/${{ github.base_ref }}...HEAD | wc -l)" >> $GITHUB_OUTPUT
 
+      - name: Select files to review
+        if: env.ANTHROPIC_API_KEY != ''
+        env:
+          ANTHROPIC_API_KEY: ""
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # In repositories that copied only this workflow, fetch the classifier from git-sentry.
+          TOOL="$GITHUB_WORKSPACE"
+          if [ ! -f "$TOOL/cli/src/ci-markers.ts" ]; then
+            TOOL="$RUNNER_TEMP/git-sentry"
+            git clone --depth 1 https://github.com/aptsalt/git-sentry.git "$TOOL"
+          fi
+          (cd "$TOOL" && npm ci --ignore-scripts)
+          "$TOOL/node_modules/.bin/tsx" "$TOOL/cli/src/ci-markers.ts" "origin/$BASE_REF"
+
       - name: Smart AI Review (markers-aware)
         id: review
         if: env.ANTHROPIC_API_KEY != ''
@@ -51,7 +66,7 @@ jobs:
               return;
             }
 
-            // ── Read complexity markers from local review ──
+            // ── Read the markers written by the previous step ──
             let markers = null;
             let markedFiles = [];
             const markersPath = path.join(process.cwd(), '.git-sentry', 'markers.json');
@@ -61,7 +76,6 @@ jobs:
                 markers = JSON.parse(fs.readFileSync(markersPath, 'utf8'));
                 markedFiles = markers.complexFiles.map(f => f.file);
                 console.log(`Found markers: ${markers.markedFiles}/${markers.totalFiles} files marked for deep review`);
-                console.log(`Estimated tokens saved: ~${markers.estimatedTokensSaved}`);
               } catch (e) {
                 console.log('Could not parse markers, falling back to full review');
               }
@@ -81,49 +95,26 @@ jobs:
               const fileDiffs = fullDiff.split('diff --git ');
               for (const fileDiff of fileDiffs) {
                 if (!fileDiff.trim()) continue;
-                const isMarked = markedFiles.some(f => fileDiff.includes(`b/${f}`));
+                const diffHeader = fileDiff.split('\n', 1)[0];
+                const isMarked = markedFiles.some(f => diffHeader.endsWith(` b/${f}`));
                 if (isMarked) {
                   diffToReview += 'diff --git ' + fileDiff;
                 }
               }
 
-              // Build context from local review results
-              const localSummary = markers.complexFiles.map(f => {
+              const selected = markers.complexFiles.map(f => {
                 const funcs = f.functions?.length ? ` (functions: ${f.functions.join(', ')})` : '';
                 return `- **${f.file}** (complexity: ${f.score}/10)${funcs}: ${f.reason}`;
               }).join('\n');
 
-              const localFindingsSummary = markers.localFindings
-                .filter(f => f.severity === 'critical' || f.severity === 'warning')
-                .map(f => `- [${f.severity.toUpperCase()}] ${f.file}${f.line ? ':' + f.line : ''}: ${f.message}`)
-                .join('\n');
-
               localContext = `
-            ## Context from Local Review (Ollama/Qwen2.5-Coder)
+            ## How these files were selected
 
-            The developer's local AI already reviewed all ${markers.totalFiles} files.
-            Only ${markers.markedFiles} files were flagged as too complex for the local model.
-            You are reviewing ONLY those complex files to save tokens.
+            A rule-based classifier (no model) picked ${markers.markedFiles} of ${markers.totalFiles} changed files,
+            using signals such as auth, crypto, payment and concurrency code, and diff size.
+            You are shown only those files.
 
-            ### Local Agent Scores
-            ${Object.entries(markers.localScores).map(([agent, score]) => `- ${agent}: ${score}/10`).join('\n')}
-
-            ### Files Flagged for Deep Review
-            ${localSummary}
-
-            ### Local Findings (critical + warnings only)
-            ${localFindingsSummary || 'None — local review found no major issues in these files'}
-
-            ### Your Task
-            Focus your review on the complex files below. The local model flagged these because:
-            - Auth/security-critical code paths
-            - Complex async patterns or concurrency
-            - Cross-module dependencies the local model can't trace
-            - Large diffs that exceeded local context window
-            - Financial/payment code requiring extra scrutiny
-
-            Look for issues the local 14B model would miss — cross-file logic errors,
-            architectural problems, subtle security vulnerabilities, race conditions.
+            ${selected}
             `;
             } else {
               // No markers — send full diff (fallback)
@@ -137,16 +128,16 @@ jobs:
             // ── Call Claude API ──
             const systemPrompt = reviewMode === 'smart'
               ? `You are a senior code reviewer in a CI/CD pipeline using a SMART review mode.
-            A local AI (Qwen2.5-Coder 14B) already reviewed all files. You are only reviewing
-            files flagged as complex — focus your analysis on what a smaller model would miss.
+            A rule-based classifier selected the files below. The other changed files are not shown
+            to you and no model in this pipeline has reviewed them.
 
             Provide:
-            1. Summary of the complex changes
-            2. Critical issues the local model may have missed (cross-file logic, architectural, subtle security)
+            1. Summary of the changes
+            2. Critical issues (security, bugs, architecture, race conditions)
             3. Specific suggestions with file:line references
             4. Overall score out of 10
 
-            Format as markdown. Include a "Token Savings" section showing how many files were skipped.`
+            Format as markdown.`
               : `You are a senior code reviewer for a CI/CD pipeline. Review the PR diff and provide:
             1. A summary of changes
             2. Critical issues (security, bugs, performance)
@@ -198,12 +189,11 @@ jobs:
             // ── Build PR comment ──
             let header = '';
             if (reviewMode === 'smart' && markers) {
-              header = `> **Smart Review Mode** — Local AI reviewed all ${markers.totalFiles} files. ` +
-                `Claude reviewed ${markers.markedFiles} complex files. ` +
-                `~${markers.estimatedTokensSaved.toLocaleString()} tokens saved. ` +
+              header = `> **Smart Review Mode** — a rule-based classifier selected ${markers.markedFiles} of ` +
+                `${markers.totalFiles} changed files for Claude. The rest were not reviewed by a model here. ` +
                 `Used: ${tokensUsed}\n\n`;
             } else {
-              header = `> **Full Review Mode** — No local markers found. Reviewed entire diff. Used: ${tokensUsed}\n\n`;
+              header = `> **Full Review Mode** — No file stood out, so the entire diff was sent. Used: ${tokensUsed}\n\n`;
             }
 
             await github.rest.issues.createComment({

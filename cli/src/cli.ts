@@ -2,7 +2,7 @@
 
 import { Command } from "commander";
 import { addCommand } from "./commands/add.js";
-import { pushCommand } from "./commands/push.js";
+import { gitPush, pushCommand } from "./commands/push.js";
 import { installCommand, uninstallCommand } from "./commands/install.js";
 import { dashboardCommand } from "./commands/dashboard.js";
 import { statusCommand } from "./commands/status.js";
@@ -29,8 +29,7 @@ program
   .option("--force", "Bypass AI review and push directly")
   .action(async (args: string[], options: { force?: boolean }) => {
     if (options.force) {
-      const { execSync } = await import("node:child_process");
-      execSync(`git push ${args.join(" ")}`, { stdio: "inherit" });
+      gitPush(args);
       return;
     }
     await pushCommand(args);
