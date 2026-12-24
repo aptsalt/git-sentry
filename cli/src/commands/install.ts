@@ -1,9 +1,28 @@
-import { writeFileSync, chmodSync, existsSync } from "node:fs";
+import {
+  writeFileSync,
+  chmodSync,
+  existsSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
 import { join } from "node:path";
 import { execSync } from "node:child_process";
 import chalk from "chalk";
 
-const PRE_PUSH_HOOK = `#!/bin/sh
+const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+
+/** Shell lines pointing the hooks at the CLI that is running `install`. */
+function launcher(): string {
+  const toShellPath = (path: string) =>
+    shellQuote(process.platform === "win32" ? path.replaceAll("\\", "/") : path);
+  return `GIT_SENTRY_NODE=${toShellPath(process.execPath)}
+[ -x "$GIT_SENTRY_NODE" ] || GIT_SENTRY_NODE=node
+GIT_SENTRY_CLI=${toShellPath(realpathSync(process.argv[1]!))}`;
+}
+
+const prePushHook = () => `#!/bin/sh
 # git-sentry pre-push hook
 # Runs AI-powered code review before allowing push
 
@@ -12,7 +31,8 @@ echo "git-sentry: Running pre-push AI review..."
 echo ""
 
 # Run git-sentry push review (without actually pushing)
-npx @git-sentry/cli review-push
+${launcher()}
+"$GIT_SENTRY_NODE" "$GIT_SENTRY_CLI" review-push
 
 # If review fails, block push
 if [ $? -ne 0 ]; then
@@ -23,7 +43,7 @@ if [ $? -ne 0 ]; then
 fi
 `;
 
-const PREPARE_COMMIT_MSG_HOOK = `#!/bin/sh
+const prepareCommitMsgHook = () => `#!/bin/sh
 # git-sentry prepare-commit-msg hook
 # Suggests improvements on staged changes before commit
 
@@ -37,9 +57,19 @@ fi
 
 echo ""
 echo "git-sentry: Quick review of staged changes..."
-npx @git-sentry/cli review-add --quiet
+${launcher()}
+"$GIT_SENTRY_NODE" "$GIT_SENTRY_CLI" review-add --quiet
 echo ""
 `;
+
+/** Keeps a hook that is not ours; reinstalling must not overwrite that backup. */
+function backUpForeignHook(hookPath: string): void {
+  if (!existsSync(hookPath)) return;
+  const existing = readFileSync(hookPath, "utf-8");
+  if (existing.includes("git-sentry")) return;
+  console.log(chalk.yellow(`${hookPath} already exists — backing up to ${hookPath}.bak`));
+  writeFileSync(`${hookPath}.bak`, existing, { mode: 0o755 });
+}
 
 export function installCommand(): void {
   // Find git root
@@ -55,12 +85,8 @@ export function installCommand(): void {
 
   // Install pre-push hook
   const prePushPath = join(hooksDir, "pre-push");
-  if (existsSync(prePushPath)) {
-    console.log(chalk.yellow("pre-push hook already exists — backing up to pre-push.bak"));
-    const existing = execSync(`cat "${prePushPath}"`, { encoding: "utf-8" });
-    writeFileSync(`${prePushPath}.bak`, existing);
-  }
-  writeFileSync(prePushPath, PRE_PUSH_HOOK);
+  backUpForeignHook(prePushPath);
+  writeFileSync(prePushPath, prePushHook());
   try {
     chmodSync(prePushPath, "755");
   } catch {
@@ -70,12 +96,8 @@ export function installCommand(): void {
 
   // Install prepare-commit-msg hook
   const prepareCommitPath = join(hooksDir, "prepare-commit-msg");
-  if (existsSync(prepareCommitPath)) {
-    console.log(chalk.yellow("prepare-commit-msg hook already exists — backing up"));
-    const existing = execSync(`cat "${prepareCommitPath}"`, { encoding: "utf-8" });
-    writeFileSync(`${prepareCommitPath}.bak`, existing);
-  }
-  writeFileSync(prepareCommitPath, PREPARE_COMMIT_MSG_HOOK);
+  backUpForeignHook(prepareCommitPath);
+  writeFileSync(prepareCommitPath, prepareCommitMsgHook());
   try {
     chmodSync(prepareCommitPath, "755");
   } catch {
@@ -108,13 +130,13 @@ export function uninstallCommand(): void {
 
     if (existsSync(hookPath)) {
       try {
-        const content = execSync(`cat "${hookPath}"`, { encoding: "utf-8" });
+        const content = readFileSync(hookPath, "utf-8");
         if (content.includes("git-sentry")) {
           if (existsSync(backupPath)) {
-            execSync(`mv "${backupPath}" "${hookPath}"`);
+            renameSync(backupPath, hookPath);
             console.log(chalk.green(`Restored ${hook} from backup`));
           } else {
-            execSync(`rm "${hookPath}"`);
+            rmSync(hookPath);
             console.log(chalk.green(`Removed ${hook} hook`));
           }
         }
