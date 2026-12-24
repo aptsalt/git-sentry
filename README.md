@@ -1,6 +1,6 @@
 <p align="center">
   <img src="https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white" />
-  <img src="https://img.shields.io/badge/Next.js_15-000000?style=for-the-badge&logo=next.js&logoColor=white" />
+  <img src="https://img.shields.io/badge/Next.js_16-000000?style=for-the-badge&logo=next.js&logoColor=white" />
   <img src="https://img.shields.io/badge/Ollama-000000?style=for-the-badge&logo=ollama&logoColor=white" />
   <img src="https://img.shields.io/badge/Claude_API-191919?style=for-the-badge&logo=anthropic&logoColor=white" />
   <img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" />
@@ -9,9 +9,9 @@
 
 # git-sentry
 
-**AI-powered git guardian** — 4 specialized agents review your code locally on every `git add` and `git push`, powered by Ollama. Zero cost, fully private, blocks bad code before it ships.
+Local LLM code review for `git add` and `git push` through Ollama, with a web dashboard and a GitHub Actions review step that calls Claude.
 
-Two-layer architecture: **fast local review** via Ollama (free, private) + **deep cloud review** via Claude in CI/CD on complex files only — saving ~75% on API tokens.
+Three LLM agents (code review, security, test gaps) and a rule-based gatekeeper. `git-sentry push` refuses to push when the average score is below the threshold or any finding is critical.
 
 ---
 
@@ -29,58 +29,30 @@ Two-layer architecture: **fast local review** via Ollama (free, private) + **dee
 ### Demo Playbook — In-App Interview Guide
 ![Demo Playbook](docs/screenshots/demo-playbook.png)
 
----
-
-## Why git-sentry?
-
-Traditional code review happens **after** you push — when context is lost and fixes are expensive. git-sentry shifts review **left**, catching issues the moment you stage or push code.
-
-| Layer | Trigger | Model | Agents | Cost |
-|-------|---------|-------|--------|------|
-| **Local** | `git-sentry add` | Ollama (qwen2.5-coder:14b) | Code Reviewer, Security Scanner | $0 |
-| **Local** | `git-sentry push` | Ollama (qwen2.5-coder:14b) | All 4 agents in parallel | $0 |
-| **Cloud CI** | PR opened | Claude Sonnet | Smart review (complex files only) | ~$0.005/review |
+The screenshots show seeded example data. The savings and cost figures visible in them are fixed text in the UI, not measurements.
 
 ---
 
-## Architecture
+## What runs where
+
+- `git-sentry add <files>`: stages the files, then runs Code Reviewer and Security Scanner. It reports, but does not undo the staging or block a commit.
+- `git-sentry push`: runs all four agents, then pushes only if the gatekeeper passes.
+- Pull request (`ci-agent.yml`): sends the diff to Claude Sonnet if `ANTHROPIC_API_KEY` is set, and runs a regex secret scan.
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│  Developer Machine (Layer 1 — Local, $0)                        │
-│                                                                 │
-│  git-sentry add ──┐                                             │
-│                   ├─→ Promise.all([                              │
-│  git-sentry push ─┘     Code Reviewer,                          │
-│                         Security Scanner (dual-phase),           │
-│                         Test Gap Analyzer,     ← push only       │
-│                         Deploy Gatekeeper      ← push only       │
-│                       ])                                         │
-│                       │                                          │
-│                       ├─→ Terminal UI (chalk + log-update)       │
-│                       ├─→ WebSocket :3301 → Dashboard :3300     │
-│                       └─→ SQLite ~/.git-sentry/reviews.db       │
-│                                                                 │
-│  Score >= 6 + no criticals → PASS → git push                    │
-│  Score < 6 or criticals   → BLOCK                               │
-└─────────────────────────────────────────────────────────────────┘
-                              │
-                              │ markers.json (complex files only)
-                              ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  GitHub Actions (Layer 2 — Cloud, ~$0.005/review)               │
-│                                                                 │
-│  ┌──────────────┐ ┌─────────────────┐ ┌───────────────────┐    │
-│  │ Claude Review │ │ Secret Scanning │ │ Test Coverage Gate │    │
-│  │ (smart mode)  │ │ (regex + audit) │ │ (Vitest/Jest)     │    │
-│  └──────────────┘ └─────────────────┘ └───────────────────┘    │
-│         │                                                       │
-│         └─→ Only reviews files in markers.json (~25% of diff)   │
-│             Saves ~75% Claude API tokens                        │
-└─────────────────────────────────────────────────────────────────┘
+git-sentry push
+  -> Code Reviewer, Security Scanner, Test Gap Analyzer (Promise.all, Ollama)
+  -> Deploy Gatekeeper (no LLM)  -> block, or git push
+       if passed: write .git-sentry/markers.json (files with a complexity score of 3 or more)
+  progress -> terminal UI, WebSocket :3301 -> dashboard :3300
+  results  -> SQLite ~/.git-sentry/reviews.db
+
+GitHub Actions (pull request)
+  markers.json in the checkout?  yes -> send only the marked files' diffs to Claude
+                                 no  -> send the whole diff (cut at 15,000 characters)
 ```
 
----
+**Limit of the CI filtering:** `markers.json` is written after the commit, on your machine, and this repo's `.gitignore` excludes `.git-sentry/`. CI only sees it if you commit it yourself, so by default every pull request gets the full-diff review. No token or cost saving has been measured.
 
 ## The 4 Agents
 
@@ -115,37 +87,23 @@ Each agent starts at **10/10**. Deductions:
 
 ## Quick Start
 
-### Prerequisites
-
-- **Node.js 20+**
-- **Ollama** running locally with a code model:
-  ```bash
-  # Install Ollama: https://ollama.ai
-  ollama pull qwen2.5-coder:14b   # recommended (RTX 4090)
-  ollama pull qwen2.5-coder:7b    # lighter alternative
-  ```
-
-### Installation
+Needs Node 22.18 or later (`.nvmrc` pins 26) and Ollama with a code model:
 
 ```bash
-# Clone
+ollama pull qwen2.5-coder:14b
+```
+
+```bash
 git clone https://github.com/aptsalt/git-sentry.git
 cd git-sentry
-
-# Install dependencies
 npm install
+npm run build
+(cd cli && npm link)          # puts `git-sentry` on your PATH
+npm run dev:dashboard         # http://localhost:3300
 
-# Build CLI
-cd cli && npm run build && npm link && cd ..
-
-# Start dashboard
-cd dashboard && npm run dev
-# Open http://localhost:3300
-
-# In any repo — run a review
-cd /path/to/your/repo
-git-sentry add src/auth.ts        # Stage + 2-agent review
-git-sentry push                    # Full 4-agent review + push
+# in any repository
+git-sentry add src/auth.ts
+git-sentry push
 ```
 
 ---
@@ -157,12 +115,14 @@ git-sentry push                    # Full 4-agent review + push
 | `git-sentry add <files>` | Stage files + run Code Reviewer and Security Scanner |
 | `git-sentry push [args]` | Run all 4 agents, push only if passed |
 | `git-sentry push --force` | Bypass AI review and push directly |
-| `git-sentry install` | Install git hooks (pre-push, prepare-commit-msg) |
+| `git-sentry install` | Install git hooks (see the note below) |
 | `git-sentry uninstall` | Remove hooks (restores backups) |
 | `git-sentry status` | Show Ollama status, config, recent review stats |
-| `git-sentry dashboard` | Open the web dashboard |
+| `git-sentry dashboard` | Open the dashboard URL (the dashboard must already be running) |
 
-### Example: Blocking a bad push
+The installed hooks call `npx @git-sentry/cli`, a package that is not published to npm. Unless npx can resolve it on your machine, the pre-push hook fails and blocks the push (`git push --no-verify` skips it).
+
+### Example output
 
 ```bash
 $ git-sentry add src/demo-vuln.ts
@@ -188,7 +148,7 @@ Reviewing 1 staged files with qwen2.5-coder:14b...
 
 ## Web Dashboard
 
-Real-time monitoring dashboard built with **Next.js 15**, **React 19**, **Tailwind CSS 4**.
+Dashboard built with **Next.js 16**, **React 19**, **Tailwind CSS 4**.
 
 | Page | Description |
 |------|-------------|
@@ -205,78 +165,48 @@ cd dashboard && npm run dev    # http://localhost:3300
 
 ---
 
-## Smart Token Optimization
+## Complexity markers
 
-When a push passes locally, git-sentry generates `markers.json` — a complexity analysis of each file:
+| Signal | Weight |
+|--------|--------|
+| Auth/session, cryptography, payment code | +3 each |
+| Database, `Promise.race`/`allSettled`/`any` and generators, concurrency, retry, complex conditionals, recursion | +2 each |
+| Security-sensitive file path | +2 |
+| Diff over 50 / 100 lines | +1 / +2 |
+| Cross-directory import | +1 |
 
-```json
-{
-  "complexFiles": [
-    { "file": "src/auth/session.ts", "score": 8, "reason": "auth + crypto + async" },
-    { "file": "src/payments/stripe.ts", "score": 7, "reason": "payment + external API" }
-  ],
-  "totalFiles": 12,
-  "markedFiles": 2,
-  "estimatedTokensSaved": 45000
-}
-```
-
-In CI, **only complex files** are sent to Claude Sonnet. Simple utilities, configs, and styles are already covered by the local model. This saves **~75% on API costs**.
-
-| Signal | Weight | Examples |
-|--------|--------|---------|
-| Auth/session code | +3 | login, JWT, OAuth |
-| Payment/billing | +3 | Stripe, transactions |
-| Crypto/hashing | +3 | encryption, keys |
-| Async/concurrent | +2 | Promise.all, workers |
-| Database queries | +2 | SQL, ORM calls |
-| External APIs | +2 | fetch, HTTP clients |
+Files scoring 3 or more are marked.
 
 ---
 
-## GitHub Actions CI
+## CI
 
-The `.github/workflows/ci-agent.yml` runs 3 parallel jobs on every PR:
-
-1. **Smart AI Review** — Reads `markers.json`, sends only complex files to Claude Sonnet
-2. **Security Scan** — Regex-based secret detection + `npm audit`
-3. **Test Coverage** — Auto-detects Vitest/Jest, runs tests, checks coverage
-
-```bash
-# Set in your repo secrets
-ANTHROPIC_API_KEY=sk-ant-...
-```
+- `ci.yml`: build, typecheck and tests on every push and pull request.
+- `ci-agent.yml` (pull requests): Claude review when the `ANTHROPIC_API_KEY` repository secret is set; regex secret scan and `npm audit` (advisory); a test job that only runs a suite if a Vitest or Jest config exists at the root.
 
 ---
 
 ## Configuration
 
-Config auto-created at `~/.git-sentry/config.json`:
+Defaults are in `cli/src/types.ts` (`DEFAULT_CONFIG`); no config file is read.
 
-| Setting | Default | Description |
-|---------|---------|-------------|
-| `ollamaUrl` | `http://localhost:11434` | Ollama API endpoint |
-| `ollamaModel` | `qwen2.5-coder:14b` | Model for local review |
-| `scoreThreshold` | `6` | Minimum score to allow push (0-10) |
-| `dashboardPort` | `3300` | Web dashboard port |
-| `wsPort` | `3301` | WebSocket port for live updates |
-| `maxFileSize` | `50000` | Skip files larger than this (chars) |
+| Setting | Default |
+|---------|---------|
+| `ollamaUrl` | `http://localhost:11434` |
+| `ollamaModel` | `qwen2.5-coder:14b` |
+| `scoreThreshold` | `6` |
+| `dashboardPort` | `3300` |
+| `wsPort` | `3301` |
 
 ---
 
 ## Tech Stack
 
-| Component | Technology |
-|-----------|-----------|
-| CLI | TypeScript, Commander, simple-git, chalk, log-update |
-| LLM (local) | Ollama API, Qwen2.5-Coder 14B on RTX 4090 |
-| LLM (cloud) | Anthropic Claude Sonnet API |
-| Agents | Fan-out/fan-in with Promise.all, structured LLM prompts |
-| Storage | SQLite with WAL mode (better-sqlite3) |
-| Real-time | WebSocket (ws library) |
-| Dashboard | Next.js 15, React 19, Tailwind CSS 4 |
-| CI/CD | GitHub Actions (3 parallel jobs) |
-| Monorepo | npm workspaces + Turborepo |
+- CLI: TypeScript 6, Commander 15, simple-git 4, chalk 6, Zod 4, built with tsup 9
+- Local model: Ollama (`qwen2.5-coder:14b` by default); CI model: Claude Sonnet
+- Storage: SQLite (better-sqlite3 13); live updates over `ws`
+- Dashboard: Next.js 16, React 19, Tailwind CSS 4
+- npm workspaces
 
 ---
 
@@ -337,11 +267,8 @@ SEVERITY|filepath:line|description|suggestion
 ```
 The `parseFindings()` method extracts these with regex — no JSON parsing, no hallucination issues.
 
-### 3. Two-Layer Token Optimization
-Local Ollama catches ~80% of issues for free. A Complexity Analyzer scores each file (0-10) based on weighted signals (auth +3, payment +3, crypto +3, async +2). Only files scoring >= 5 get sent to Claude in CI. Result: **~75% API cost savings**.
-
-### 4. Graceful Degradation
-If Ollama is offline, files stage/push normally. Security Scanner Phase 1 (regex) still runs without LLM. The system never blocks developer workflow due to infra issues.
+### 3. When Ollama is unavailable
+`add` stages the files and `push` pushes them, both without any review, including the regex checks.
 
 ---
 
