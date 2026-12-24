@@ -4,7 +4,9 @@ interface ClaudeMessage {
 }
 
 interface ClaudeResponse {
-  content: Array<{ type: string; text: string }>;
+  // Responses carry thinking blocks as well as text, so blocks are selected by type.
+  content: Array<{ type: string; text?: string }>;
+  stop_reason: string | null;
   usage: { input_tokens: number; output_tokens: number };
 }
 
@@ -12,7 +14,7 @@ export class ClaudeClient {
   private apiKey: string;
   private model: string;
 
-  constructor(apiKey: string, model = "claude-sonnet-4-20250514") {
+  constructor(apiKey: string, model = "claude-sonnet-5-6") {
     this.apiKey = apiKey;
     this.model = model;
   }
@@ -22,7 +24,11 @@ export class ClaudeClient {
 
     const body: Record<string, unknown> = {
       model: this.model,
-      max_tokens: 4096,
+      // Thinking counts toward max_tokens on current models, so leave room for it.
+      max_tokens: 16000,
+      output_config: { effort: "medium" },
+      // On a safety-classifier decline, let the API re-run the request on its default fallback model.
+      fallbacks: "default",
       messages,
     };
 
@@ -36,6 +42,7 @@ export class ClaudeClient {
         "Content-Type": "application/json",
         "x-api-key": this.apiKey,
         "anthropic-version": "2023-06-01",
+        "anthropic-beta": "server-side-fallback-2026-07-01",
       },
       body: JSON.stringify(body),
     });
@@ -45,6 +52,12 @@ export class ClaudeClient {
     }
 
     const data = (await res.json()) as ClaudeResponse;
-    return data.content[0]?.text ?? "";
+    if (data.stop_reason === "refusal") {
+      throw new Error("Claude declined this request (stop_reason: refusal)");
+    }
+    return data.content
+      .filter((block) => block.type === "text")
+      .map((block) => block.text ?? "")
+      .join("");
   }
 }
