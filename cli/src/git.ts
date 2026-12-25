@@ -1,6 +1,41 @@
 import { simpleGit, type SimpleGit } from "simple-git";
 import type { DiffFile } from "./types.js";
 
+export interface ChangedLine {
+  type: "add" | "delete";
+  /** 1-based line number: in the new file for additions, in the old file for deletions. */
+  line: number;
+  text: string;
+}
+
+/** Walks the hunks of one file's patch. Header lines come before the first hunk, so they are never mistaken for code. */
+export function changedLines(patch: string): ChangedLine[] {
+  const changes: ChangedLine[] = [];
+  let oldLine = 0;
+  let newLine = 0;
+  let inHunk = false;
+
+  for (const raw of patch.split("\n")) {
+    const hunk = raw.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    if (hunk) {
+      oldLine = Number(hunk[1]);
+      newLine = Number(hunk[2]);
+      inHunk = true;
+    } else if (!inHunk) {
+      continue;
+    } else if (raw.startsWith("+")) {
+      changes.push({ type: "add", line: newLine++, text: raw.slice(1) });
+    } else if (raw.startsWith("-")) {
+      changes.push({ type: "delete", line: oldLine++, text: raw.slice(1) });
+    } else if (raw.startsWith(" ")) {
+      oldLine++;
+      newLine++;
+    }
+  }
+
+  return changes;
+}
+
 export class GitHelper {
   private git: SimpleGit;
 
@@ -100,7 +135,7 @@ export class GitHelper {
 
   parseDiff(diffText: string): DiffFile[] {
     const files: DiffFile[] = [];
-    const fileDiffs = diffText.split("diff --git ");
+    const fileDiffs = diffText.split(/^diff --git /m);
 
     for (const fileDiff of fileDiffs) {
       if (!fileDiff.trim()) continue;
@@ -109,21 +144,14 @@ export class GitHelper {
       if (!pathMatch) continue;
 
       const path = pathMatch[2];
-      const additions: string[] = [];
-      const deletions: string[] = [];
-
-      for (const line of fileDiff.split("\n")) {
-        if (line.startsWith("+") && !line.startsWith("+++")) {
-          additions.push(line.slice(1));
-        } else if (line.startsWith("-") && !line.startsWith("---")) {
-          deletions.push(line.slice(1));
-        }
-      }
+      const changes = changedLines(fileDiff);
+      const textOf = (type: ChangedLine["type"]) =>
+        changes.filter((c) => c.type === type).map((c) => c.text).join("\n");
 
       files.push({
         path,
-        additions: additions.join("\n"),
-        deletions: deletions.join("\n"),
+        additions: textOf("add"),
+        deletions: textOf("delete"),
         patch: fileDiff,
       });
     }

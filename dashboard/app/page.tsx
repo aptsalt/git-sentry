@@ -93,7 +93,7 @@ export default function OverviewPage() {
                   <PipelineRow label="4 agents parallel" status="active" detail="fan-out" />
                   <PipelineRow label="Score gating" status="active" detail={`threshold: 6.0`} />
                 </div>
-                <div className="mt-2 pt-2 border-t border-blue-200 text-[10px] text-blue-600 font-medium">Cost: $0/review</div>
+                <div className="mt-2 pt-2 border-t border-blue-200 text-[10px] text-blue-600 font-medium">No API fees</div>
               </div>
 
               {/* Arrow */}
@@ -125,21 +125,23 @@ export default function OverviewPage() {
         <div className="col-span-2 bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
           <div className="text-[13px] font-medium text-gray-900 mb-4">Activity (7 days)</div>
           {weekly.length > 0 ? (
-            <div className="flex items-end gap-2 h-20">
+            <div className="flex items-end gap-2 h-32">
               {weekly.map((day) => {
                 const maxCount = Math.max(...weekly.map((w) => w.count), 1);
                 const intensity = day.count / maxCount;
                 return (
-                  <div key={day.date} className="flex-1 flex flex-col items-center gap-1.5">
+                  <div key={day.date} className="flex-1 h-full flex flex-col items-center gap-1.5">
                     <span className="text-[11px] font-medium text-gray-900">{day.count}</span>
-                    <div
-                      className="w-full rounded-md transition-all"
-                      style={{
-                        height: `${Math.max(intensity * 100, 8)}%`,
-                        background: intensity > 0.7 ? "#2563eb" : intensity > 0.3 ? "#3b82f6" : "#e5e5e5",
-                        opacity: intensity > 0 ? 1 : 0.3,
-                      }}
-                    />
+                    <div className="w-full flex-1 min-h-0 flex items-end">
+                      <div
+                        className="w-full rounded-md transition-all"
+                        style={{
+                          height: `${Math.max(intensity * 100, 8)}%`,
+                          background: intensity > 0.7 ? "#2563eb" : intensity > 0.3 ? "#3b82f6" : "#e5e5e5",
+                          opacity: intensity > 0 ? 1 : 0.3,
+                        }}
+                      />
+                    </div>
                     <span className="text-[10px] text-gray-400">{day.date.split("-").slice(1).join("/")}</span>
                   </div>
                 );

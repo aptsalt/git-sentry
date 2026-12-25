@@ -1,4 +1,5 @@
 import { BaseAgent } from "./base.js";
+import { changedLines } from "../git.js";
 import type { DiffFile, Finding, ReviewResult } from "../types.js";
 
 const SYSTEM_PROMPT = `You are a security auditor. Analyze the git diff for security vulnerabilities.
@@ -61,17 +62,14 @@ export class SecurityScannerAgent extends BaseAgent {
 
     // Phase 1: Static pattern matching (fast, no LLM needed)
     for (const file of files) {
-      const content = file.additions;
-      const lines = content.split("\n");
-
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
+      for (const { type, line: lineNumber, text } of changedLines(file.patch)) {
+        if (type !== "add") continue;
 
         for (const { pattern, msg } of SECRET_PATTERNS) {
-          if (pattern.test(line)) {
+          if (pattern.test(text)) {
             allFindings.push({
               file: file.path,
-              line: i + 1,
+              line: lineNumber,
               severity: "critical",
               message: msg,
               suggestion: "Move to environment variable or secrets manager",
@@ -81,10 +79,10 @@ export class SecurityScannerAgent extends BaseAgent {
         }
 
         for (const { pattern, msg, severity } of VULN_PATTERNS) {
-          if (pattern.test(line)) {
+          if (pattern.test(text)) {
             allFindings.push({
               file: file.path,
-              line: i + 1,
+              line: lineNumber,
               severity,
               message: msg,
               agent: this.name,

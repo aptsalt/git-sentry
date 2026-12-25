@@ -46,7 +46,7 @@ EOF`}</Code>
           <Tag color="red">XSS via innerHTML</Tag>
           <Tag color="amber">Low score (reported, nothing is blocked)</Tag>
         </div>
-        <Quote>Critical findings show up before anything is committed. No API fees -- Ollama runs on my RTX 4090. The code never left my machine.</Quote>
+        <Quote>Critical findings show up before anything is committed. No API fees -- Ollama runs locally. The code never left my machine.</Quote>
       </Act>
 
       {/* Act 3 */}
