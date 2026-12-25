@@ -17,19 +17,19 @@ Three LLM agents (code review, security, test gaps) and a rule-based gatekeeper.
 
 ## Screenshots
 
-### Overview — Local Model Analytics + CI/CD Pipeline
-![Overview](docs/screenshots/overview.png)
+Captured headless from a local build on 2026-12-25. The reviews shown are example data written by `npm run seed`, not real review runs.
 
-### Review History — Expandable Detail Cards
-![Reviews](docs/screenshots/reviews.png)
+### Overview
+![Overview page with seeded example reviews](docs/screenshots/overview.jpg)
 
-### Live Review — Real-time Agent Pipeline
-![Live Review](docs/screenshots/live-review.png)
+### Review history
+![Review history page with seeded example reviews](docs/screenshots/reviews.jpg)
 
-### Demo Playbook — In-App Interview Guide
-![Demo Playbook](docs/screenshots/demo-playbook.png)
+### Live review (idle, no review running)
+![Live review page waiting for a review](docs/screenshots/live-review.jpg)
 
-The screenshots show seeded example data. They predate the current UI: the savings, cost and catch-rate figures visible in them were never measured and have since been removed.
+### Overview before any review has run
+![Overview page with an empty database](docs/screenshots/overview-empty.jpg)
 
 ---
 
@@ -99,6 +99,7 @@ git clone https://github.com/aptsalt/git-sentry.git
 cd git-sentry
 npm install
 npm run build
+npm test                      # CLI tests, no Ollama needed
 (cd cli && npm link)          # puts `git-sentry` on your PATH
 npm run dev:dashboard         # http://localhost:3300
 
@@ -106,6 +107,8 @@ npm run dev:dashboard         # http://localhost:3300
 git-sentry add src/auth.ts
 git-sentry push
 ```
+
+The dashboard starts empty and fills as you run reviews. To look at it with example data first, run `npm run seed`. This replaces every row in `~/.git-sentry/reviews.db` with 12 made-up reviews, so do not run it once you have real history.
 
 ---
 
@@ -124,6 +127,8 @@ git-sentry push
 The hooks run the copy of the CLI that installed them (the Node and script paths are written into each hook). If you move or delete that copy, run `git-sentry install` again.
 
 ### Example output
+
+An illustration of the terminal layout, not a captured run; the counts and timing are made up.
 
 ```bash
 $ git-sentry add src/demo-vuln.ts
@@ -158,7 +163,7 @@ Dashboard built with **Next.js 16**, **React 19**, **Tailwind CSS 4**.
 | **History** | All past reviews with expandable detail — agent scores, file chips, findings by severity |
 | **Guide** | Usage guide, CI/CD integration, agent docs, demo playbook |
 
-The dashboard connects via **WebSocket** (port 3301) to the CLI. When you run `git-sentry push`, the dashboard shows real-time agent progress and findings streaming in.
+The sidebar shows whether Ollama answers at `http://localhost:11434`. The dashboard connects via **WebSocket** (port 3301) to the CLI. When you run `git-sentry push`, the dashboard shows real-time agent progress and findings streaming in.
 
 ```bash
 cd dashboard && npm run dev    # http://localhost:3300
@@ -243,14 +248,15 @@ git-sentry/
 │   ├── components/               # Score badges, review cards, feeds
 │   └── lib/                      # Types, hooks, SQLite reader
 ├── scripts/
-│   └── seed-db.ts                # Seed realistic review data
+│   └── seed-db.ts                # Example review data (`npm run seed`)
 ├── docs/
 │   ├── architecture.md           # System architecture
 │   ├── agents.md                 # Agent design patterns
 │   ├── interview-guide.md        # Interview talking points
 │   └── screenshots/              # Dashboard screenshots
 ├── .github/workflows/
-│   └── ci-agent.yml              # GitHub Actions CI pipeline
+│   ├── ci.yml                    # Build, typecheck, tests
+│   └── ci-agent.yml              # Pull request review with Claude
 └── README.md
 ```
 
@@ -266,7 +272,7 @@ Prompts force the model to output findings in a parseable format:
 ```
 SEVERITY|filepath:line|description|suggestion
 ```
-The `parseFindings()` method extracts these with regex — no JSON parsing, no hallucination issues.
+The `parseFindings()` method extracts these with a regex, so there is no JSON to parse. Lines that do not match the format are dropped. The model can still report a finding that is wrong.
 
 ### 3. When Ollama is unavailable
 `add` stages the files and `push` pushes them, both without any review, including the regex checks.

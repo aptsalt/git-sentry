@@ -14,7 +14,8 @@
     "build:cli": "npm run build --workspace=cli",
     "build:dashboard": "npm run build --workspace=dashboard",
     "typecheck": "tsc -p cli/tsconfig.test.json && tsc --noEmit -p dashboard",
-    "test": "npm run test --workspace=cli"
+    "test": "npm run test --workspace=cli",
+    "seed": "tsx scripts/seed-db.ts"
   },
   "repository": {
     "type": "git",
