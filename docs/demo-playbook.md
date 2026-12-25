@@ -60,7 +60,7 @@ git-sentry add src/demo-vuln.ts
 > "Two agents run in parallel — Code Reviewer checks logic, Security Scanner runs dual-phase detection: instant regex for known patterns like API keys, then LLM analysis for context-dependent vulnerabilities."
 
 After results show:
-> "Critical findings before anything is committed. No API fees — Ollama runs on my RTX 4090 locally. The code never left my machine."
+> "Critical findings before anything is committed. No API fees — Ollama runs locally. The code never left my machine."
 
 ### Act 3: Dashboard Tour (1.5 min)
 

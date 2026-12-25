@@ -30,7 +30,9 @@ export abstract class BaseAgent {
       const match = line.match(
         /^(CRITICAL|WARNING|INFO)\|([^|]+?)(?::(\d+))?\|([^|]+?)(?:\|(.+))?$/
       );
-      if (match) {
+      // The prompts ask for an "INFO|general|..." line when nothing is wrong, so it is not a finding
+      const isAllClear = match?.[1] === "INFO" && match[2].trim() === "general";
+      if (match && !isAllClear) {
         findings.push({
           file: match[2].trim(),
           line: match[3] ? parseInt(match[3], 10) : undefined,

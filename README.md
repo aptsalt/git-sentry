@@ -67,6 +67,7 @@ In the first case, the files left out are not reviewed by any model in CI. CI co
 ### Security Scanner: Dual-Phase Detection
 
 **Phase 1 — Static (no LLM, instant):**
+- Checks added lines only, and reports the line number in the new file
 - Regex patterns for API keys, tokens, private keys (OpenAI, GitHub, AWS, Stripe)
 - Vulnerability patterns: `eval()`, `innerHTML`, SQL string concatenation, command injection
 
@@ -82,7 +83,7 @@ Each agent starts at **10/10**. Deductions:
 - Warning: **-1** point
 - Info: **-0.3** points
 
-**Zero-tolerance rule:** Even one critical finding = BLOCKED, regardless of score.
+**Zero-tolerance rule:** on `git-sentry push`, even one critical finding blocks, regardless of score. `git-sentry add` only reports.
 
 ---
 
@@ -187,7 +188,7 @@ Files scoring 3 or more are marked.
 
 ## CI
 
-- `ci.yml`: build, typecheck and tests on every push and pull request.
+- `ci.yml`: build, typecheck and the CLI tests (diff parsing, static scanner, gatekeeper, hooks, push, CI selection) on every push and pull request.
 - `ci-agent.yml` (pull requests): Claude review when the `ANTHROPIC_API_KEY` repository secret is set; regex secret scan and `npm audit` (advisory); a test job that only runs a suite if a Vitest or Jest config exists at the root.
 
 ---

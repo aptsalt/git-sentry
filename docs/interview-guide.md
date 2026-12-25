@@ -2,7 +2,7 @@
 
 ## Elevator Pitch (30 seconds)
 
-"I built git-sentry, a two-layer AI code review system. Locally, it uses Ollama on my RTX 4090 to run 4 specialized agents that review code on `git-sentry add` and `git-sentry push` — no API fees, and the code stays on the machine. In CI, GitHub Actions triggers Claude for deep PR analysis. It has a real-time web dashboard showing agent progress via WebSocket. The local layer reviews code before it leaves the machine."
+"I built git-sentry, a two-layer AI code review system. Locally, it uses Ollama to run 4 specialized agents that review code on `git-sentry add` and `git-sentry push` — no API fees, and the code stays on the machine. In CI, GitHub Actions triggers Claude for deep PR analysis. It has a real-time web dashboard showing agent progress via WebSocket. The local layer reviews code before it leaves the machine."
 
 ## Common Interview Questions & Answers
 
@@ -32,7 +32,7 @@ What makes it interesting architecturally is the two-layer design. Local review 
 
 Three reasons:
 1. **Speed** — no network round trip (I have not benchmarked it against the API).
-2. **Cost** — Local inference is $0. With 50+ reviews/day, API costs add up.
+2. **Cost** — Local inference has no API fees.
 3. **Privacy** — Code never leaves the machine. Sensitive repos stay private.
 
 The cloud layer is reserved for PR review where the latency and cost are acceptable, and you get the benefit of a more powerful model."
@@ -59,7 +59,7 @@ The cloud layer is reserved for PR review where the latency and cost are accepta
 ## Technical Details to Drop
 
 - **Parallel agent execution** with `Promise.all()` — not sequential
-- **Zod schemas** for runtime type validation of all data structures
+- **Zod schemas** as the single source for the finding and review types (inferred with `z.infer`)
 - **WebSocket** for real-time communication between CLI and dashboard
 - **SQLite with WAL mode** for concurrent read/write
 - **Monorepo with npm workspaces** — shared types between CLI and dashboard
