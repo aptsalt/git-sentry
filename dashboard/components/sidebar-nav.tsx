@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 
 const NAV = [
   { href: "/", label: "Overview" },
@@ -19,6 +20,14 @@ const NAV = [
 
 export function SidebarNav() {
   const pathname = usePathname();
+  const [ollama, setOllama] = useState<"checking" | "online" | "offline">("checking");
+
+  useEffect(() => {
+    fetch("/api/ollama")
+      .then((r) => r.json())
+      .then((data: { online: boolean }) => setOllama(data.online ? "online" : "offline"))
+      .catch(() => setOllama("offline"));
+  }, []);
 
   return (
     <aside className="w-56 bg-white border-r border-gray-200 flex flex-col sticky top-0 h-screen">
@@ -65,8 +74,15 @@ export function SidebarNav() {
       {/* Status */}
       <div className="px-5 py-4 border-t border-gray-100 text-[11px] text-gray-400">
         <div className="flex items-center gap-1.5 mb-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
-          Ollama online
+          <span
+            className="w-1.5 h-1.5 rounded-full"
+            style={{
+              background: ollama === "online" ? "#22c55e" : ollama === "offline" ? "#ef4444" : "#d4d4d4",
+            }}
+          ></span>
+          <span role="status">
+            {ollama === "online" ? "Ollama online" : ollama === "offline" ? "Ollama offline" : "Checking Ollama"}
+          </span>
         </div>
         <div>qwen2.5-coder:14b</div>
       </div>

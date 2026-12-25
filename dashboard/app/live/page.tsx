@@ -302,7 +302,7 @@ export default function LivePage() {
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-3.5">
               {[
                 { label: "Model", value: "qwen2.5-coder:14b", icon: "🧠" },
-                { label: "Runtime", value: "Ollama / RTX 4090", icon: "⚡" },
+                { label: "Runtime", value: "Ollama (local)", icon: "⚡" },
                 { label: "Storage", value: "SQLite WAL", icon: "💾" },
                 { label: "Realtime", value: "WebSocket :3301", icon: "📡" },
                 { label: "Pattern", value: "Fan-out / Fan-in", icon: "🔀" },
