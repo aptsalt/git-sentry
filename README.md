@@ -253,7 +253,6 @@ git-sentry/
 ├── docs/
 │   ├── architecture.md           # System architecture
 │   ├── agents.md                 # Agent design patterns
-│   ├── interview-guide.md        # Interview talking points
 │   └── screenshots/              # Dashboard screenshots
 ├── .github/workflows/
 │   ├── ci.yml                    # Build, typecheck, tests
